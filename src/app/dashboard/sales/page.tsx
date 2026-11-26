@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ClipboardList, Pencil, Trash2 } from "lucide-react";
+import { ClipboardList, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { DataTable, type DataTableColumn } from "@/components/shared/data-table";
@@ -10,7 +10,14 @@ import { OrderStatusBadge } from "@/components/shared/order-status-badge";
 import { PageHeader } from "@/components/shared/page-header";
 import { SearchInput } from "@/components/shared/search-input";
 import { OrderForm } from "@/components/orders/order-form";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -25,7 +32,23 @@ import { formatDateTime, formatMUR } from "@/lib/format";
 import { ORDER_STATUSES, orderTotal } from "@/lib/orders";
 import { formatLineQuantity, lineSoldBy } from "@/lib/products";
 import { useAppStore } from "@/store/app-store";
-import type { Invoice, Order } from "@/types";
+import type { Invoice, InvoiceStatus, Order } from "@/types";
+
+const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+  draft: "Draft",
+  issued: "Issued",
+  partial: "Part paid",
+  paid: "Paid",
+  void: "Void",
+};
+
+const INVOICE_STATUS_CLASS: Record<InvoiceStatus, string> = {
+  draft: "bg-slate-100 text-slate-700",
+  issued: "bg-blue-50 text-blue-700",
+  partial: "bg-amber-50 text-amber-800",
+  paid: "bg-emerald-50 text-emerald-700",
+  void: "bg-red-50 text-red-700",
+};
 
 type SaleRow = {
   id: string;
@@ -164,7 +187,9 @@ export default function SalesPage() {
         row.kind === "order" && row.order ? (
           <OrderStatusBadge status={row.order.status} />
         ) : (
-          <span className="capitalize">{row.status}</span>
+          <Badge className={INVOICE_STATUS_CLASS[row.status as InvoiceStatus] ?? ""} variant="outline">
+            {t(INVOICE_STATUS_LABEL[row.status as InvoiceStatus] ?? row.status)}
+          </Badge>
         ),
     },
     {
@@ -174,9 +199,26 @@ export default function SalesPage() {
     {
       header: "Actions",
       className: "text-right",
-      cell: (row) => (
-        <div className="flex justify-end gap-1">
-          {row.order ? (
+      cell: (row) =>
+        row.invoice ? (
+          row.invoice.status === "void" ? null : (
+            <div className="flex justify-end">
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button variant="ghost" size="icon-sm" aria-label={t("Actions")}>
+                      <MoreHorizontal />
+                    </Button>
+                  }
+                />
+                <DropdownMenuContent align="end" className="min-w-44">
+                  <DropdownMenuItem onClick={() => setDeleting(row)}>{t("Void sale")}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )
+        ) : (
+          <div className="flex justify-end gap-1">
             <Button
               variant="ghost"
               size="icon-sm"
@@ -187,12 +229,11 @@ export default function SalesPage() {
             >
               <Pencil />
             </Button>
-          ) : null}
-          <Button variant="ghost" size="icon-sm" onClick={() => setDeleting(row)}>
-            <Trash2 />
-          </Button>
-        </div>
-      ),
+            <Button variant="ghost" size="icon-sm" onClick={() => setDeleting(row)}>
+              <Trash2 />
+            </Button>
+          </div>
+        ),
     },
   ];
 
@@ -262,15 +303,15 @@ export default function SalesPage() {
         title={deleting?.invoice ? "Void sale?" : "Delete sale?"}
         description={
           deleting?.invoice
-            ? `${deleting.number} stays in the series. The number is not used again.`
+            ? "This reverses the sale and the payment. The invoice number stays and is not used again."
             : `This will remove ${deleting?.number ?? "the sale"} from the list.`
         }
-        confirmLabel={deleting?.invoice ? "Void" : "Delete"}
+        confirmLabel={deleting?.invoice ? "Void sale" : "Delete"}
         onConfirm={() => {
           if (!deleting) return;
           const result = deleting.invoice ? voidInvoice(deleting.invoice.id) : deleteOrder(deleting.id);
           if (!result.ok) toast.error(result.error);
-          else toast.success(deleting.invoice ? "Sale voided" : "Sale deleted");
+          else toast.success(deleting.invoice ? t("Void sale") : "Sale deleted");
           setDeleting(null);
         }}
       />

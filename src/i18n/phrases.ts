@@ -161,6 +161,10 @@ const fr: Record<string, string> = {
   Edit: "Modifier",
   Issue: "Émettre",
   "Void invoice": "Annuler la facture",
+  "Void sale": "Annuler la vente",
+  "Void sale?": "Annuler la vente ?",
+  "This reverses the sale and the payment. The invoice number stays and is not used again.":
+    "Cela contre-passe la vente et le paiement. Le numéro de facture reste et n'est pas réutilisé.",
   "Delete invoice": "Supprimer la facture",
   "This draft will be removed.": "Ce brouillon sera supprimé.",
   "This reverses the sales posting and any payments already recorded.":
@@ -898,6 +902,10 @@ const mfe: Record<string, string> = {
   Edit: "Sanze",
   Issue: "Emis",
   "Void invoice": "Anile faktir",
+  "Void sale": "Anile lavant",
+  "Void sale?": "Anile lavant ?",
+  "This reverses the sale and the payment. The invoice number stays and is not used again.":
+    "Sa tir lavant la ek peman la. Nimerro faktir la reste ek pa reservi.",
   "Delete invoice": "Efase faktir",
   "This draft will be removed.": "Sa brouyon la pou efase.",
   "This reverses the sales posting and any payments already recorded.":

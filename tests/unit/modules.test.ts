@@ -840,6 +840,36 @@ describe("defects against the module rules", () => {
     expect(useAppStore.getState().deleteInvoice(id).ok).toBe(false);
   });
 
+  it("voids a POS sale and drops the sale and payment postings", async () => {
+    const seeded = createSeedData();
+    useAppStore.setState({ ...seeded, invoices: [], hydrated: true });
+    const product = useAppStore.getState().createProduct({
+      name: "Ice pack",
+      sellingPrice: 100,
+      buyingPrice: 0,
+      barcode: "1000000000002",
+      image: null,
+    });
+    const sale = await useAppStore.getState().saveSale({
+      customerName: "",
+      customerPhone: "",
+      date: "2026-11-02",
+      notes: "",
+      payment: "cash",
+      lines: [{ productId: mustId(product), quantity: 1, unitPrice: 100, vatRate: 15 }],
+    });
+    const id = mustId(sale);
+    const charged = useAppStore.getState().invoices.find((row) => row.id === id);
+    expect(charged?.source).toBe("sale");
+    expect(charged?.status).toBe("paid");
+    expect(charged?.number).toBe("INV-1");
+    expect(useAppStore.getState().voidInvoice(id).ok).toBe(true);
+    const voided = useAppStore.getState().invoices.find((row) => row.id === id);
+    expect(voided?.status).toBe("void");
+    expect(voided?.number).toBe("INV-1");
+    expect(useAppStore.getState().journalEntries.some((entry) => entry.sourceId === id)).toBe(false);
+  });
+
   it("does not restore deleted holidays or units the next time data is loaded", () => {
     const seeded = createSeedData();
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...seeded, holidays: [], units: [] }));
