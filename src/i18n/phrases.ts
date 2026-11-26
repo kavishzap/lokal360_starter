@@ -345,6 +345,22 @@ const fr: Record<string, string> = {
   "Legal name": "Raison sociale",
   BRN: "BRN",
   "VAT number": "Numéro de TVA",
+  "VAT registered": "Assujetti à la TVA",
+  "Turn this on when the business is registered for VAT with the MRA.":
+    "Activez ceci si l'entreprise est enregistrée à la TVA auprès de la MRA.",
+  "VAT is not added to sales or invoices.": "La TVA n'est pas ajoutée aux ventes ni aux factures.",
+  "VAT on prices": "TVA sur les prix",
+  "VAT inclusive": "TVA comprise",
+  "VAT exclusive": "TVA en sus",
+  "The selling price is what the customer pays. VAT is taken out of that price.":
+    "Le prix de vente est le montant payé par le client. La TVA est extraite de ce prix.",
+  "VAT at 15% is added on top of the selling price.": "La TVA à 15 % est ajoutée au prix de vente.",
+  "Enter the 8-digit VAT number from the MRA.": "Saisissez le numéro de TVA à 8 chiffres de la MRA.",
+  "Includes VAT": "TVA comprise",
+  "VAT is not added. This business is not registered for VAT.":
+    "La TVA n'est pas ajoutée. Cette entreprise n'est pas enregistrée à la TVA.",
+  "Prices include VAT. Issuing posts the sale, the VAT inside the price, and the amount the customer owes.":
+    "Les prix incluent la TVA. L'émission enregistre la vente, la TVA comprise dans le prix, et le montant dû.",
   TAN: "TAN",
   Phone: "Téléphone",
   Email: "E-mail",
@@ -1065,6 +1081,22 @@ const mfe: Record<string, string> = {
   "Legal name": "Non legal",
   BRN: "BRN",
   "VAT number": "Nimerro TVA",
+  "VAT registered": "Anrezistre pou TVA",
+  "Turn this on when the business is registered for VAT with the MRA.":
+    "Met sa si bizin la anrezistre pou TVA ar MRA.",
+  "VAT is not added to sales or invoices.": "TVA pa ajoute lor lavant ni lor faktir.",
+  "VAT on prices": "TVA lor pri",
+  "VAT inclusive": "TVA ladan",
+  "VAT exclusive": "TVA an plis",
+  "The selling price is what the customer pays. VAT is taken out of that price.":
+    "Pri lavant se seki kliyan peye. TVA tir depi sa pri.",
+  "VAT at 15% is added on top of the selling price.": "TVA 15% ajoute lor pri lavant.",
+  "Enter the 8-digit VAT number from the MRA.": "Met nimerro TVA 8 sif depi MRA.",
+  "Includes VAT": "TVA ladan",
+  "VAT is not added. This business is not registered for VAT.":
+    "TVA pa ajoute. Sa bizin la pa anrezistre pou TVA.",
+  "Prices include VAT. Issuing posts the sale, the VAT inside the price, and the amount the customer owes.":
+    "Pri inklir TVA. Kan ou emet, lavant, TVA ladan pri, ek seki kliyan dwe anrezistre.",
   TAN: "TAN",
   Phone: "Telefon",
   Email: "Imel",

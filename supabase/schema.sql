@@ -177,6 +177,8 @@ create table public.company (
   legal_name text not null default '',
   brn text not null default '',
   vat_number text not null default '',
+  vat_registered boolean not null default false,
+  vat_pricing text not null default 'exclusive' check (vat_pricing in ('inclusive', 'exclusive')),
   tan text not null default '',
   address text not null default '',
   city text not null default '',
@@ -763,9 +765,9 @@ end $$;
 -- Opening rows the app expects
 -- ---------------------------------------------------------------------------
 
-insert into public.company (id, name, legal_name, brn, vat_number, tan, address, city, phone, email, website)
+insert into public.company (id, name, legal_name, brn, vat_number, vat_registered, vat_pricing, tan, address, city, phone, email, website)
 values (
-  1, 'B42 Bistro', 'B42 Bistro Ltd', 'C18123456', 'VAT20345678', '12345678',
+  1, 'B42 Bistro', 'B42 Bistro Ltd', 'C18123456', 'VAT20345678', true, 'exclusive', '12345678',
   'Royal Road', 'Grand Baie', '+230 263 4200', 'hello@b42bistro.mu', 'https://b42bistro.mu'
 );
 

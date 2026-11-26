@@ -6,6 +6,8 @@ const company: CompanyProfile = {
   name: "Lokal Cafe",
   legalName: "Lokal Cafe Ltd",
   brn: "C123",
+  vatRegistered: true,
+  vatPricing: "exclusive",
   vatNumber: "VAT9",
   tan: "TAN1",
   address: "Royal Road",

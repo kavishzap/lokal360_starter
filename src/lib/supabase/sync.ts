@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { ensureSystemAccounts, IDS } from "@/data/seed";
-import { defaultCompany } from "@/lib/company";
+import { defaultCompany, normalizeCompanyVat } from "@/lib/company";
 import { type DataSlice } from "@/lib/data-slices";
 import { defaultPayrollPolicy } from "@/lib/payroll";
 import { getSupabase } from "@/lib/supabase/client";
@@ -222,11 +222,19 @@ async function retain(table: string, ids: string[]) {
 
 function companyFrom(row: Row | undefined): AppData["company"] {
   if (!row) return defaultCompany();
+  const vatNumber = text(row.vat_number);
+  const vat = normalizeCompanyVat({
+    vatRegistered: typeof row.vat_registered === "boolean" ? row.vat_registered : undefined,
+    vatPricing: text(row.vat_pricing),
+    vatNumber,
+  });
   return {
     name: text(row.name),
     legalName: text(row.legal_name),
     brn: text(row.brn),
-    vatNumber: text(row.vat_number),
+    vatRegistered: vat.vatRegistered,
+    vatPricing: vat.vatPricing,
+    vatNumber,
     tan: text(row.tan),
     address: text(row.address),
     city: text(row.city),
@@ -835,6 +843,8 @@ async function saveAll(data: AppData) {
       name: data.company.name,
       legal_name: data.company.legalName,
       brn: data.company.brn,
+      vat_registered: data.company.vatRegistered,
+      vat_pricing: data.company.vatPricing,
       vat_number: data.company.vatNumber,
       tan: data.company.tan,
       address: data.company.address,

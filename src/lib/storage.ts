@@ -8,7 +8,7 @@ import {
   makeUnits,
 } from "@/data/seed";
 import { makeHolidays, makeSamplePayroll } from "@/data/payroll-seed";
-import { defaultCompany } from "@/lib/company";
+import { defaultCompany, normalizeCompanyVat } from "@/lib/company";
 import { defaultPayrollPolicy } from "@/lib/payroll";
 import type { AppData, Employee, Ingredient, MeasurementUnit } from "@/types";
 
@@ -150,7 +150,12 @@ function migrate(parsed: Partial<AppData> & { ingredients?: LegacyIngredient[] }
     payrollPolicy: parsed.payrollPolicy ?? payroll.payrollPolicy,
     employees: withBankCodes(parsed.employees?.length ? parsed.employees : payroll.employees),
     company: parsed.company?.name?.trim()
-      ? { ...defaultCompany(), ...parsed.company, logo: parsed.company.logo ?? null }
+      ? {
+          ...defaultCompany(),
+          ...parsed.company,
+          logo: parsed.company.logo ?? null,
+          ...normalizeCompanyVat(parsed.company),
+        }
       : defaultCompany(),
   };
 }

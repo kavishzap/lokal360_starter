@@ -1,4 +1,5 @@
 import { PAYMENT_LABEL, expenseTotal, money } from "@/lib/accounting";
+import { shownVatNumber } from "@/lib/company";
 import { formatDate, formatMUR } from "@/lib/format";
 import type { CompanyProfile, Expense } from "@/types";
 
@@ -24,7 +25,7 @@ export function companyHeaderLines(company: CompanyProfile) {
   if (contact) lines.push(contact);
   const registration = [
     company.brn ? `BRN ${company.brn}` : "",
-    company.vatNumber ? `VAT ${company.vatNumber}` : "",
+    shownVatNumber(company) ? `VAT ${shownVatNumber(company)}` : "",
     company.tan ? `TAN ${company.tan}` : "",
   ]
     .filter(Boolean)

@@ -88,6 +88,16 @@
   --tab-hover: #d8dbe0;
   --header: rgb(255 255 255 / 0.95);
   --card-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  --folder-sheen: rgba(255, 255, 255, 0.38);
+  --folder-1: #5b9bff;
+  --folder-2: #ff8b7b;
+  --folder-3: #5dcfb0;
+  --folder-4: #ffb15e;
+  --folder-5: #9b8cff;
+  --folder-6: #4cc3d9;
+  --folder-7: #f27aa6;
+  --folder-8: #7bc67e;
+  --folder-9: #c45c26;
   color-scheme: light;
 }
 
@@ -157,6 +167,16 @@ html.black {
   --color-sky-50: #082f49;
   --color-sky-100: #0c4a6e;
   --color-sky-200: #075985;
+  --folder-sheen: rgba(255, 255, 255, 0.1);
+  --folder-1: #3a639e;
+  --folder-2: #8d4e47;
+  --folder-3: #2f7a66;
+  --folder-4: #a06e30;
+  --folder-5: #5a4ba3;
+  --folder-6: #247484;
+  --folder-7: #944866;
+  --folder-8: #3d6e40;
+  --folder-9: #7a3f1c;
 }
 
 html.dark {

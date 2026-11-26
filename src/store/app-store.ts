@@ -3,6 +3,7 @@ import {
   accountByCode,
   expenseTotal,
   invoiceTotals,
+  exclusiveUnitPrice,
   lineAmount,
   money,
   nextDocumentNumber,
@@ -11,7 +12,7 @@ import {
   validateJournalLines,
 } from "@/lib/accounting";
 import { pendingDepreciation } from "@/lib/assets";
-import { defaultCompany } from "@/lib/company";
+import { defaultCompany, normalizeCompanyVat, vatNumberError } from "@/lib/company";
 import { buildPayslip, defaultPayrollPolicy, employeeName, leaveDaysInRange, payrollTotals, periodBounds } from "@/lib/payroll";
 import { phoneDigits, phoneKey } from "@/lib/customers";
 import { createId, nowIso } from "@/lib/format";
@@ -2521,10 +2522,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (input.logo && input.logo.length > 400_000) {
       return { ok: false, error: "Logo is too large. Use a smaller image." };
     }
+    const vat = normalizeCompanyVat(input);
+    if (vat.vatRegistered) {
+      const vatError = vatNumberError(input.vatNumber);
+      if (vatError) return { ok: false, error: vatError };
+    }
     const company: CompanyProfile = {
       name,
       legalName: input.legalName.trim(),
       brn: input.brn.trim(),
+      vatRegistered: vat.vatRegistered,
+      vatPricing: vat.vatPricing,
       vatNumber: input.vatNumber.trim(),
       tan: input.tan.trim(),
       address: input.address.trim(),
@@ -2823,14 +2831,17 @@ function prepareInvoice(
     const soldBy = soldByOf(product.soldBy);
     const quantity = soldBy === "weight" ? Number((line.quantity / 1000).toFixed(3)) : line.quantity;
     if (!(quantity > 0)) return { error: "Each line needs a product, a quantity, a price and a VAT rate of 0 or 15." };
+    const vat = normalizeCompanyVat(state.company);
+    const vatRate = vat.vatRegistered ? line.vatRate : 0;
+    const pricing = vat.vatRegistered ? vat.vatPricing : "none";
     lines.push({
       id: createId(),
       description: product.name,
       menuItemId: null,
       productId: product.id,
       quantity,
-      unitPrice: money(line.unitPrice),
-      vatRate: line.vatRate,
+      unitPrice: exclusiveUnitPrice(line.unitPrice, vatRate, pricing),
+      vatRate,
     });
   }
   return {

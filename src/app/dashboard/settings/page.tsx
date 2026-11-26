@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Field } from "@/components/shared/form-modal";
@@ -9,24 +9,34 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslate } from "@/i18n/use-translate";
-import { companyInitials } from "@/lib/company";
+import { companyInitials, normalizeCompanyVat, vatNumberError } from "@/lib/company";
 import { useAppStore } from "@/store/app-store";
 
-const schema = z.object({
-  name: z.string().trim().min(1, "Company name is required"),
-  legalName: z.string(),
-  brn: z.string(),
-  vatNumber: z.string(),
-  tan: z.string(),
-  address: z.string(),
-  phone: z.string(),
-  email: z.string().trim().refine((value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), {
-    message: "Enter a valid email address",
-  }),
-  logo: z.string().nullable(),
-});
+const schema = z
+  .object({
+    name: z.string().trim().min(1, "Company name is required"),
+    legalName: z.string(),
+    brn: z.string(),
+    vatRegistered: z.boolean(),
+    vatPricing: z.enum(["inclusive", "exclusive"]),
+    vatNumber: z.string(),
+    tan: z.string(),
+    address: z.string(),
+    phone: z.string(),
+    email: z.string().trim().refine((value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), {
+      message: "Enter a valid email address",
+    }),
+    logo: z.string().nullable(),
+  })
+  .superRefine((values, ctx) => {
+    if (!values.vatRegistered) return;
+    const error = vatNumberError(values.vatNumber);
+    if (!error) return;
+    ctx.addIssue({ code: "custom", path: ["vatNumber"], message: error });
+  });
 
 type Values = z.infer<typeof schema>;
 
@@ -37,10 +47,12 @@ export default function SettingsPage() {
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: company,
+    defaultValues: { ...company, ...normalizeCompanyVat(company) },
   });
 
   const logo = form.watch("logo");
+  const vatRegistered = form.watch("vatRegistered");
+  const vatPricing = form.watch("vatPricing");
 
   const onLogo = async (file: File | undefined) => {
     if (!file) return;
@@ -121,9 +133,6 @@ export default function SettingsPage() {
               <Field label="BRN" error={form.formState.errors.brn?.message}>
                 <Input {...form.register("brn")} placeholder="C18123456" />
               </Field>
-              <Field label="VAT number" error={form.formState.errors.vatNumber?.message}>
-                <Input {...form.register("vatNumber")} placeholder="VAT20345678" />
-              </Field>
               <Field label="TAN" error={form.formState.errors.tan?.message}>
                 <Input {...form.register("tan")} placeholder="Tax account number" />
               </Field>
@@ -138,6 +147,67 @@ export default function SettingsPage() {
                   <Textarea {...form.register("address")} placeholder="Royal Road" rows={2} />
                 </Field>
               </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 p-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="font-medium text-slate-900">{t("VAT registered")}</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {t("Turn this on when the business is registered for VAT with the MRA.")}
+                  </p>
+                </div>
+                <Controller
+                  control={form.control}
+                  name="vatRegistered"
+                  render={({ field }) => (
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(checked === true)}
+                      aria-label={t("VAT registered")}
+                    />
+                  )}
+                />
+              </div>
+              {vatRegistered ? (
+                <div className="mt-4 space-y-4">
+                  <div>
+                    <p className="mb-2 text-sm font-medium text-slate-700">{t("VAT on prices")}</p>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label={t("VAT on prices")}>
+                      {(
+                        [
+                          ["inclusive", "VAT inclusive"],
+                          ["exclusive", "VAT exclusive"],
+                        ] as const
+                      ).map(([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={vatPricing === value}
+                          onClick={() => form.setValue("vatPricing", value, { shouldDirty: true })}
+                          className={`rounded-lg border px-3 py-2 text-sm ${
+                            vatPricing === value
+                              ? "border-blue-600 bg-blue-600 text-white"
+                              : "border-slate-200 bg-white text-slate-700"
+                          }`}
+                        >
+                          {t(label)}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-sm text-slate-500">
+                      {vatPricing === "inclusive"
+                        ? t("The selling price is what the customer pays. VAT is taken out of that price.")
+                        : t("VAT at 15% is added on top of the selling price.")}
+                    </p>
+                  </div>
+                  <Field label="VAT number" error={form.formState.errors.vatNumber?.message}>
+                    <Input {...form.register("vatNumber")} placeholder="VAT20345678" />
+                  </Field>
+                </div>
+              ) : (
+                <p className="mt-3 text-sm text-slate-500">{t("VAT is not added to sales or invoices.")}</p>
+              )}
             </div>
 
             <Button type="submit">{t("Save company")}</Button>

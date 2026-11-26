@@ -6,15 +6,15 @@ import { useTranslate } from "@/i18n/use-translate";
 import { NAV_SECTIONS, type NavChild } from "@/lib/nav";
 
 const FOLDERS = [
-  "bg-[#5B9BFF]",
-  "bg-[#FF8B7B]",
-  "bg-[#5DCFB0]",
-  "bg-[#FFB15E]",
-  "bg-[#9B8CFF]",
-  "bg-[#4CC3D9]",
-  "bg-[#F27AA6]",
-  "bg-[#7BC67E]",
-  "bg-[#C45C26]",
+  "bg-[var(--folder-1)]",
+  "bg-[var(--folder-2)]",
+  "bg-[var(--folder-3)]",
+  "bg-[var(--folder-4)]",
+  "bg-[var(--folder-5)]",
+  "bg-[var(--folder-6)]",
+  "bg-[var(--folder-7)]",
+  "bg-[var(--folder-8)]",
+  "bg-[var(--folder-9)]",
 ];
 
 const FOLDER_GRID = "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
@@ -94,7 +94,7 @@ export function ModuleBoard() {
         .folder-sheen {
           position: absolute;
           inset: 0;
-          background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.38) 50%, transparent 68%);
+          background: linear-gradient(115deg, transparent 32%, var(--folder-sheen) 50%, transparent 68%);
           transform: translateX(-130%);
         }
         .folder-tile:hover .folder-sheen {

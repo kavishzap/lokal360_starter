@@ -18,7 +18,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslate } from "@/i18n/use-translate";
-import { invoiceLineNet, invoiceLineVat, invoiceTotals } from "@/lib/accounting";
+import { pricedLineTotals } from "@/lib/accounting";
+import { normalizeCompanyVat } from "@/lib/company";
 import { phoneKey } from "@/lib/customers";
 import { formatMUR } from "@/lib/format";
 import { ORDER_STATUSES } from "@/lib/orders";
@@ -104,6 +105,9 @@ function OrderFormInner({
 }) {
   const { t } = useTranslate();
   const products = useAppStore((state) => state.products);
+  const company = useAppStore((state) => state.company);
+  const vatMode = normalizeCompanyVat(company);
+  const priceMode = vatMode.vatRegistered ? vatMode.vatPricing : "none";
   const customers = useAppStore((state) => state.customers);
   const saveSale = useAppStore((state) => state.saveSale);
   const updateOrder = useAppStore((state) => state.updateOrder);
@@ -125,10 +129,10 @@ function OrderFormInner({
     return {
       quantity: billingQuantity(soldByOf(product?.soldBy), Number(line?.quantity) || 0),
       unitPrice: Number(line?.unitPrice) || 0,
-      vatRate: order ? 0 : line?.vatRate === 0 ? 0 : 15,
+      vatRate: order || !vatMode.vatRegistered ? 0 : line?.vatRate === 0 ? 0 : 15,
     };
   });
-  const totals = invoiceTotals({ lines: billed });
+  const totals = pricedLineTotals(billed, order ? "none" : priceMode);
 
   const onSubmit = async (values: Values) => {
     if (!order) {
@@ -142,7 +146,7 @@ function OrderFormInner({
           productId: line.productId,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
-          vatRate: line.vatRate,
+          vatRate: vatMode.vatRegistered ? line.vatRate : 0,
         })),
       });
       if (!result.ok) {
@@ -258,7 +262,7 @@ function OrderFormInner({
             const lineError = form.formState.errors.lines?.[index];
             return (
               <div key={field.id} className="grid gap-2 rounded-lg border bg-white p-3 sm:grid-cols-12">
-                <div className={order ? "sm:col-span-5" : "sm:col-span-4"}>
+                <div className={order ? "sm:col-span-5" : vatMode.vatRegistered ? "sm:col-span-4" : "sm:col-span-6"}>
                   <Field label="Product" error={lineError?.productId?.message}>
                     <Controller
                       control={form.control}
@@ -299,7 +303,7 @@ function OrderFormInner({
                     />
                   </Field>
                 </div>
-                {order ? null : (
+                {order || !vatMode.vatRegistered ? null : (
                   <div className="sm:col-span-2">
                     <Field label="VAT">
                       <Controller
@@ -347,9 +351,7 @@ function OrderFormInner({
                 {byWeight ? (
                   <p className="text-xs text-slate-500 sm:col-span-12">
                     {line?.quantity || 0} g × {formatMUR(line?.unitPrice || 0)} / kg ·{" "}
-                    {formatMUR(
-                      invoiceLineNet(billed[index] ?? emptyBill) + invoiceLineVat(billed[index] ?? emptyBill)
-                    )}
+                    {formatMUR(pricedLineTotals([billed[index] ?? emptyBill], order ? "none" : priceMode).gross)}
                   </p>
                 ) : null}
               </div>
@@ -363,9 +365,9 @@ function OrderFormInner({
               <Plus /> {t("Add line")}
             </Button>
             <div className="text-right text-sm">
-              {order ? null : (
+              {order || totals.vat <= 0 ? null : (
                 <p className="text-slate-500">
-                  {t("VAT")} {formatMUR(totals.vat)}
+                  {priceMode === "inclusive" ? t("Includes VAT") : t("VAT")} {formatMUR(totals.vat)}
                 </p>
               )}
               <p className="font-semibold">

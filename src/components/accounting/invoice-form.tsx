@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslate } from "@/i18n/use-translate";
-import { invoiceLineNet, invoiceLineVat, invoiceTotals } from "@/lib/accounting";
+import { inclusiveUnitPrice, pricedLineTotals } from "@/lib/accounting";
+import { normalizeCompanyVat } from "@/lib/company";
 import { formatMUR } from "@/lib/format";
 import { billingQuantity, typedQuantity } from "@/lib/products";
 import { useAppStore } from "@/store/app-store";
@@ -85,8 +86,19 @@ function valuesFrom(invoice: Invoice | null): Values {
               useAppStore.getState().products.find((row) => row.name === line.description);
             return typedQuantity(product?.soldBy === "weight" ? "weight" : "piece", line.quantity);
           })(),
-          unitPrice: line.unitPrice,
-          vatRate: line.vatRate === 0 ? 0 : 15,
+          unitPrice: inclusiveUnitPrice(
+            line.unitPrice,
+            line.vatRate,
+            normalizeCompanyVat(useAppStore.getState().company).vatRegistered &&
+              normalizeCompanyVat(useAppStore.getState().company).vatPricing === "inclusive"
+              ? "inclusive"
+              : "exclusive"
+          ),
+          vatRate: normalizeCompanyVat(useAppStore.getState().company).vatRegistered
+            ? line.vatRate === 0
+              ? 0
+              : 15
+            : 0,
         }))
       : [emptyLine],
   };
@@ -98,6 +110,9 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
   const { t } = useTranslate();
   const router = useRouter();
   const products = useAppStore((state) => state.products);
+  const company = useAppStore((state) => state.company);
+  const vatMode = normalizeCompanyVat(company);
+  const priceMode = vatMode.vatRegistered ? vatMode.vatPricing : "none";
   const saveInvoice = useAppStore((state) => state.saveInvoice);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -110,7 +125,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
     const soldBy = product?.soldBy === "weight" ? "weight" : "piece";
     return { ...line, quantity: billingQuantity(soldBy, Number(line?.quantity) || 0) };
   });
-  const totals = invoiceTotals({ lines: billedLines });
+  const totals = pricedLineTotals(billedLines, priceMode);
 
   useEffect(() => {
     form.reset(valuesFrom(invoice ?? null));
@@ -143,7 +158,13 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title={invoice ? "Edit invoice" : "Create invoice"}
-        description="Prices are before VAT. Issuing posts the sale, the VAT, and the amount the customer owes."
+        description={
+          priceMode === "none"
+            ? "VAT is not added. This business is not registered for VAT."
+            : priceMode === "inclusive"
+              ? "Prices include VAT. Issuing posts the sale, the VAT inside the price, and the amount the customer owes."
+              : "Prices are before VAT. Issuing posts the sale, the VAT, and the amount the customer owes."
+        }
       />
       <form
         className="space-y-4 rounded-xl border border-slate-200 bg-white p-5"
@@ -219,7 +240,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
                     />
                   </Field>
                 </div>
-                <div className="sm:col-span-2">
+                <div className={priceMode === "none" ? "sm:col-span-4" : "sm:col-span-2"}>
                   <Field label={byWeight ? "Price per kg" : "Price"}>
                     <Input
                       type="number"
@@ -229,6 +250,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
                     />
                   </Field>
                 </div>
+                {priceMode === "none" ? null : (
                 <div className="sm:col-span-2">
                   <Field label="VAT">
                     <Controller
@@ -251,14 +273,16 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
                     />
                   </Field>
                 </div>
+                )}
                 <div className="flex items-center justify-between sm:col-span-12">
                   <p className="text-xs text-slate-500">
-                    {byWeight
-                      ? `${line?.quantity || 0} g × ${formatMUR(line?.unitPrice || 0)} / kg`
-                      : `${formatMUR(invoiceLineNet(billed))} + ${formatMUR(invoiceLineVat(billed))} ${t("VAT")}`}
-                    {byWeight
-                      ? ` · ${formatMUR(invoiceLineNet(billed))} + ${formatMUR(invoiceLineVat(billed))} ${t("VAT")}`
-                      : ""}
+                    {(() => {
+                      const lineTotals = pricedLineTotals([billed], priceMode);
+                      const split = `${formatMUR(lineTotals.net)} + ${formatMUR(lineTotals.vat)} ${t("VAT")}`;
+                      return byWeight
+                        ? `${line?.quantity || 0} g × ${formatMUR(line?.unitPrice || 0)} / kg · ${split}`
+                        : split;
+                    })()}
                   </p>
                   <Button
                     type="button"
@@ -291,7 +315,7 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
               {t("Net")} {formatMUR(totals.net)}
             </p>
             <p>
-              {t("VAT")} {formatMUR(totals.vat)}
+              {priceMode === "inclusive" ? t("Includes VAT") : t("VAT")} {formatMUR(totals.vat)}
             </p>
             <p className="font-semibold text-slate-900">
               {t("Total")} {formatMUR(totals.gross)}

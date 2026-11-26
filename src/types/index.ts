@@ -463,10 +463,15 @@ export interface PayrollPolicy {
   notes: string;
 }
 
+export type VatPricing = "inclusive" | "exclusive";
+
 export interface CompanyProfile {
   name: string;
   legalName: string;
   brn: string;
+  vatRegistered: boolean;
+  /** How a VAT-registered business treats the selling price. Ignored when VAT is off. */
+  vatPricing: VatPricing;
   vatNumber: string;
   tan: string;
   address: string;

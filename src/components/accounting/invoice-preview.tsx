@@ -76,7 +76,7 @@ export function InvoicePreview({
         <div class="head">
           <div>
             <h1>${escapeHtml(company.legalName || company.name)}</h1>
-            <p class="muted">${[company.address, company.city].filter(Boolean).join(", ")}<br>${[company.phone, company.email].filter(Boolean).join(" · ")}<br>${company.vatNumber ? `VAT ${company.vatNumber}` : ""}${company.brn ? ` · BRN ${company.brn}` : ""}</p>
+            <p class="muted">${[company.address, company.city].filter(Boolean).join(", ")}<br>${[company.phone, company.email].filter(Boolean).join(" · ")}<br>${company.vatRegistered !== false && company.vatNumber ? `VAT ${company.vatNumber}` : ""}${company.brn ? ` · BRN ${company.brn}` : ""}</p>
           </div>
           <div class="right">
             <p class="muted">${t("Invoicing")}</p>
@@ -137,7 +137,7 @@ export function InvoicePreview({
                   <br />
                   {[company.phone, company.email].filter(Boolean).join(" · ")}
                   <br />
-                  {company.vatNumber ? `VAT ${company.vatNumber}` : ""}
+                  {company.vatRegistered !== false && company.vatNumber ? `VAT ${company.vatNumber}` : ""}
                   {company.brn ? ` · BRN ${company.brn}` : ""}
                 </p>
               </div>

@@ -74,6 +74,45 @@ export function invoiceLineVat(line: { quantity: number; unitPrice: number; vatR
   return money(invoiceLineNet(line) * ((Number(line.vatRate) || 0) / 100));
 }
 
+/** Totals from the price the user typed. Inclusive prices already contain the VAT. */
+export function pricedLineTotals(
+  lines: { quantity: number; unitPrice: number; vatRate: number }[],
+  pricing: "inclusive" | "exclusive" | "none"
+) {
+  if (pricing !== "inclusive") {
+    return invoiceTotals({
+      lines: lines.map((line) => ({ ...line, vatRate: pricing === "none" ? 0 : line.vatRate })),
+    });
+  }
+  let net = 0;
+  let vat = 0;
+  let gross = 0;
+  for (const line of lines) {
+    const lineGross = money((Number(line.quantity) || 0) * (Number(line.unitPrice) || 0));
+    const rate = Number(line.vatRate) || 0;
+    const lineNet = rate > 0 ? money(lineGross / (1 + rate / 100)) : lineGross;
+    net += lineNet;
+    vat += money(lineGross - lineNet);
+    gross += lineGross;
+  }
+  const total = money(gross);
+  return { net: money(net), vat: money(vat), gross: total, paid: 0, balance: total };
+}
+
+export function exclusiveUnitPrice(unitPrice: number, vatRate: number, pricing: "inclusive" | "exclusive" | "none") {
+  const price = Number(unitPrice) || 0;
+  const rate = Number(vatRate) || 0;
+  if (pricing !== "inclusive" || rate <= 0) return money(price);
+  return money(price / (1 + rate / 100));
+}
+
+export function inclusiveUnitPrice(storedUnitPrice: number, vatRate: number, pricing: "inclusive" | "exclusive" | "none") {
+  const price = Number(storedUnitPrice) || 0;
+  const rate = Number(vatRate) || 0;
+  if (pricing !== "inclusive" || rate <= 0) return price;
+  return money(price * (1 + rate / 100));
+}
+
 export function invoiceTotals(invoice: {
   lines: { quantity: number; unitPrice: number; vatRate: number }[];
   payments?: { amount: number }[];

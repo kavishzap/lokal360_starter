@@ -35,7 +35,10 @@ export function ReportShell({
   const company = useAppStore((state) => state.company);
   const { t } = useTranslate();
   const audienceMeta = REPORT_AUDIENCES.find((row) => row.value === query.audience);
-  const registration = [company?.brn ? `BRN ${company.brn}` : "", company?.vatNumber ? `VAT ${company.vatNumber}` : ""]
+  const registration = [
+    company?.brn ? `BRN ${company.brn}` : "",
+    company && company.vatRegistered !== false && company.vatNumber ? `VAT ${company.vatNumber}` : "",
+  ]
     .filter(Boolean)
     .join(" · ");
 

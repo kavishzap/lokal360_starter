@@ -8,6 +8,7 @@ import { useReportQuery } from "@/hooks/use-report-query";
 import { useTranslate } from "@/i18n/use-translate";
 import { formatMUR } from "@/lib/format";
 import { pnlLegalNote, pnlNarrative, pnlStatementRows, downloadPnlExcel, downloadPnlPdf } from "@/lib/pnl-export";
+import { normalizeCompanyVat } from "@/lib/company";
 import { MRA_VAT_REGISTRATION_TURNOVER, REPORT_AUDIENCES, mraStatement } from "@/lib/reports";
 import { useAppStore } from "@/store/app-store";
 
@@ -30,7 +31,7 @@ export default function PnlReportPage() {
   );
 
   const ownerView = query.audience === "owner";
-  const vatRegistered = Boolean(company.vatNumber?.trim());
+  const vatRegistered = normalizeCompanyVat(company).vatRegistered;
   const audienceLabel = REPORT_AUDIENCES.find((row) => row.value === query.audience)?.label ?? "Business owner";
   const rows = pnlStatementRows(figures);
   const vatLabels = new Set(["Output VAT at 15%", "Input VAT", "VAT payable to the MRA"]);
