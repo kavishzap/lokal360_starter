@@ -295,12 +295,16 @@ create table public.menu_items (
 -- drop index if exists public.products_barcode_unique;
 -- create unique index products_barcode_unique on public.products (barcode)
 --   where barcode is not null and btrim(barcode) <> '';
+-- alter table public.products
+--   add column if not exists sold_by text not null default 'piece'
+--   check (sold_by in ('piece', 'weight'));
 
 create table public.products (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   selling_price numeric(14,2) not null check (selling_price >= 0),
   buying_price numeric(14,2) not null check (buying_price >= 0),
+  sold_by text not null default 'piece' check (sold_by in ('piece', 'weight')),
   barcode text,
   image text,
   created_at timestamptz not null default now(),
@@ -366,11 +370,17 @@ create table public.customers (
 create unique index customers_phone_unique
   on public.customers (regexp_replace(lower(btrim(phone)), '[[:space:]().-]', '', 'g'));
 
+-- Existing databases: run this once, do not re-run the whole file.
+-- alter table public.orders alter column table_id drop not null;
+-- alter table public.orders alter column zone_id drop not null;
+-- alter table public.order_items alter column menu_item_id drop not null;
+-- alter table public.order_items alter column category_id drop not null;
+
 create table public.orders (
   id uuid primary key default gen_random_uuid(),
   order_number text not null unique,
-  table_id uuid not null references public.restaurant_tables (id) on delete restrict,
-  zone_id uuid not null references public.zones (id) on delete restrict,
+  table_id uuid references public.restaurant_tables (id) on delete restrict,
+  zone_id uuid references public.zones (id) on delete restrict,
   customer_id uuid references public.customers (id) on delete set null,
   customer_name text not null default '',
   customer_phone text not null default '',
@@ -383,8 +393,8 @@ create table public.orders (
 create table public.order_items (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.orders (id) on delete cascade,
-  menu_item_id uuid not null references public.menu_items (id) on delete restrict,
-  category_id uuid not null references public.menu_categories (id) on delete restrict,
+  menu_item_id uuid references public.menu_items (id) on delete restrict,
+  category_id uuid references public.menu_categories (id) on delete restrict,
   name text not null,
   quantity numeric(14,3) not null check (quantity > 0),
   unit_price numeric(14,2) not null check (unit_price >= 0)
@@ -478,9 +488,38 @@ create table public.expenses (
   updated_at timestamptz not null default now()
 );
 
+-- Existing databases: run supabase/invoice-sequence.sql once. Do not re-run this file.
+create table public.document_sequences (
+  name text primary key,
+  last_number integer not null
+);
+
+create or replace function public.next_invoice_number()
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  n integer;
+begin
+  insert into public.document_sequences (name, last_number)
+  values ('invoice', 0)
+  on conflict (name) do nothing;
+
+  update public.document_sequences
+  set last_number = last_number + 1
+  where name = 'invoice'
+  returning last_number into n;
+
+  return 'INV-' || n::text;
+end;
+$$;
+
 create table public.invoices (
   id uuid primary key default gen_random_uuid(),
-  number text not null unique,
+  number text unique,
+  source text not null default 'invoice' check (source in ('sale', 'invoice')),
   customer_id uuid references public.customers (id) on delete set null,
   customer_name text not null default '',
   customer_phone text not null default '',
@@ -494,11 +533,16 @@ create table public.invoices (
   updated_at timestamptz not null default now()
 );
 
+-- Existing databases, run once:
+-- alter table public.invoice_lines
+--   add column if not exists product_id uuid references public.products (id) on delete set null;
+
 create table public.invoice_lines (
   id uuid primary key default gen_random_uuid(),
   invoice_id uuid not null references public.invoices (id) on delete cascade,
   description text not null default '',
   menu_item_id uuid references public.menu_items (id) on delete set null,
+  product_id uuid references public.products (id) on delete set null,
   quantity numeric(14,3) not null check (quantity > 0),
   unit_price numeric(14,2) not null check (unit_price >= 0),
   vat_rate numeric(5,2) not null default 15 check (vat_rate >= 0)
@@ -787,7 +831,7 @@ begin
     'profiles', 'company', 'payroll_policy', 'zones', 'restaurant_tables', 'menu_categories',
     'measurement_units', 'ingredients', 'menu_items', 'menu_item_ingredients', 'products', 'inventory_items',
     'inventory_transactions', 'customers', 'suppliers', 'orders', 'order_items', 'accounts', 'journal_entries', 'journal_lines',
-    'purchases', 'purchase_lines', 'expenses', 'expense_lines', 'invoices', 'invoice_lines',
+    'purchases', 'purchase_lines', 'expenses', 'expense_lines', 'document_sequences', 'invoices', 'invoice_lines',
     'invoice_payments', 'fixed_assets', 'employees',
     'public_holidays', 'leave_requests', 'attendance_records', 'payslips', 'payroll_runs'
   ]
@@ -833,5 +877,7 @@ create policy leave_request_own on public.leave_requests
     and status = 'pending'
   );
 
+revoke all on function public.next_invoice_number() from public;
+grant execute on function public.next_invoice_number() to authenticated;
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.current_employee_id() to authenticated;

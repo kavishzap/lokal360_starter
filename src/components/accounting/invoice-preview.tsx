@@ -1,11 +1,13 @@
 "use client";
 
-import { Printer } from "lucide-react";
+import { FileText, Printer } from "lucide-react";
 import { FormModal } from "@/components/shared/form-modal";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/i18n/use-translate";
 import { invoiceLineNet, invoiceLineVat, invoiceTotals } from "@/lib/accounting";
+import { downloadInvoicePdf } from "@/lib/invoice-pdf";
 import { formatDate, formatMUR } from "@/lib/format";
+import { formatLinePrice, formatLineQuantity, lineSoldBy } from "@/lib/products";
 import { useAppStore } from "@/store/app-store";
 import type { Invoice } from "@/types";
 
@@ -34,21 +36,23 @@ export function InvoicePreview({
 }) {
   const { t } = useTranslate();
   const company = useAppStore((state) => state.company);
+  const products = useAppStore((state) => state.products);
 
   const print = () => {
     if (!invoice || !totals) return;
     const frame = window.open("", "_blank", "noopener,noreferrer,width=900,height=700");
     if (!frame) return;
     const rows = invoice.lines
-      .map(
-        (line) => `<tr>
+      .map((line) => {
+        const soldBy = lineSoldBy(products, line);
+        return `<tr>
           <td>${escapeHtml(line.description)}<div class="muted">${line.vatRate}%</div></td>
-          <td class="right">${line.quantity}</td>
-          <td class="right">${formatMUR(line.unitPrice)}</td>
+          <td class="right">${escapeHtml(formatLineQuantity(soldBy, line.quantity))}</td>
+          <td class="right">${escapeHtml(formatLinePrice(soldBy, line.unitPrice))}</td>
           <td class="right">${formatMUR(invoiceLineVat(line))}</td>
           <td class="right">${formatMUR(invoiceLineNet(line) + invoiceLineVat(line))}</td>
-        </tr>`
-      )
+        </tr>`;
+      })
       .join("");
     const payments = invoice.payments
       .map(
@@ -56,7 +60,7 @@ export function InvoicePreview({
           `<p class="muted">${formatDate(payment.date)} · ${payment.method === "cash" ? t("Cash") : t("Bank")} · ${formatMUR(payment.amount)}${payment.reference ? ` · ${payment.reference}` : ""}</p>`
       )
       .join("");
-    frame.document.write(`<!doctype html><html><head><title>${invoice.number}</title>
+    frame.document.write(`<!doctype html><html><head><title>${invoice.number || "Draft"}</title>
       <style>
         body { font-family: ui-sans-serif, system-ui, sans-serif; color: #0f172a; margin: 32px; }
         h1 { font-size: 28px; margin: 0; }
@@ -76,7 +80,7 @@ export function InvoicePreview({
           </div>
           <div class="right">
             <p class="muted">${t("Invoicing")}</p>
-            <strong>${invoice.number}</strong>
+            <strong>${invoice.number || "Draft"}</strong>
             <p class="muted">${t("Invoice date")} ${formatDate(invoice.date)}<br>${t("Due date")} ${formatDate(invoice.dueDate)}</p>
           </div>
         </div>
@@ -113,7 +117,10 @@ export function InvoicePreview({
     >
       {invoice && totals ? (
         <div className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => void downloadInvoicePdf(company, invoice, products)}>
+              <FileText /> {t("Download PDF")}
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={print}>
               <Printer /> {t("Print")}
             </Button>
@@ -136,7 +143,7 @@ export function InvoicePreview({
               </div>
               <div className="text-right">
                 <p className="text-xs tracking-wide text-slate-500 uppercase">{t("Invoicing")}</p>
-                <p className="text-lg font-semibold">{invoice.number}</p>
+                <p className="text-lg font-semibold">{invoice.number || t("Draft")}</p>
                 <p className="text-sm text-slate-500">
                   {t("Invoice date")} {formatDate(invoice.date)}
                   <br />
@@ -169,8 +176,8 @@ export function InvoicePreview({
                       {line.description}
                       <div className="text-xs text-slate-500">{line.vatRate}%</div>
                     </td>
-                    <td className="text-right">{line.quantity}</td>
-                    <td className="text-right">{formatMUR(line.unitPrice)}</td>
+                    <td className="text-right">{formatLineQuantity(lineSoldBy(products, line), line.quantity)}</td>
+                    <td className="text-right">{formatLinePrice(lineSoldBy(products, line), line.unitPrice)}</td>
                     <td className="text-right">{formatMUR(invoiceLineVat(line))}</td>
                     <td className="text-right">{formatMUR(invoiceLineNet(line) + invoiceLineVat(line))}</td>
                   </tr>

@@ -3,11 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { CustomerForm } from "@/components/customers/customer-form";
 import { Field } from "@/components/shared/form-modal";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
@@ -23,12 +22,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useTranslate } from "@/i18n/use-translate";
 import { invoiceLineNet, invoiceLineVat, invoiceTotals } from "@/lib/accounting";
 import { formatMUR } from "@/lib/format";
+import { billingQuantity, typedQuantity } from "@/lib/products";
 import { useAppStore } from "@/store/app-store";
 import type { Invoice } from "@/types";
 
 const schema = z.object({
-  customerId: z.string().nullable(),
-  customerName: z.string(),
+  customerName: z.string().min(1, "Customer name is required"),
   customerPhone: z.string(),
   billTo: z.string(),
   date: z.string().min(1, "Invoice date is required"),
@@ -37,8 +36,7 @@ const schema = z.object({
   lines: z
     .array(
       z.object({
-        description: z.string().min(1, "Description is required"),
-        menuItemId: z.string().nullable(),
+        productId: z.string().min(1, "Choose a product"),
         quantity: z.number().positive("Quantity must be greater than zero"),
         unitPrice: z.number().min(0),
         vatRate: z.union([z.literal(0), z.literal(15)]),
@@ -60,8 +58,7 @@ function dueFrom(date: string) {
 }
 
 const emptyLine = {
-  description: "",
-  menuItemId: null as string | null,
+  productId: "",
   quantity: 1,
   unitPrice: 0,
   vatRate: 15 as 0 | 15,
@@ -70,7 +67,6 @@ const emptyLine = {
 function valuesFrom(invoice: Invoice | null): Values {
   const date = invoice?.date || today();
   return {
-    customerId: invoice?.customerId ?? null,
     customerName: invoice?.customerName ?? "",
     customerPhone: invoice?.customerPhone ?? "",
     billTo: invoice?.billTo ?? "",
@@ -79,9 +75,16 @@ function valuesFrom(invoice: Invoice | null): Values {
     notes: invoice?.notes ?? "",
     lines: invoice?.lines.length
       ? invoice.lines.map((line) => ({
-          description: line.description,
-          menuItemId: line.menuItemId,
-          quantity: line.quantity,
+          productId:
+            line.productId ||
+            useAppStore.getState().products.find((product) => product.name === line.description)?.id ||
+            "",
+          quantity: (() => {
+            const product =
+              useAppStore.getState().products.find((row) => row.id === line.productId) ??
+              useAppStore.getState().products.find((row) => row.name === line.description);
+            return typedQuantity(product?.soldBy === "weight" ? "weight" : "piece", line.quantity);
+          })(),
           unitPrice: line.unitPrice,
           vatRate: line.vatRate === 0 ? 0 : 15,
         }))
@@ -94,9 +97,7 @@ const LIST_PATH = "/dashboard/invoices";
 export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
   const { t } = useTranslate();
   const router = useRouter();
-  const [customerOpen, setCustomerOpen] = useState(false);
-  const customers = useAppStore((state) => state.customers);
-  const menuItems = useAppStore((state) => state.menuItems);
+  const products = useAppStore((state) => state.products);
   const saveInvoice = useAppStore((state) => state.saveInvoice);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -104,17 +105,21 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const lines = useWatch({ control: form.control, name: "lines" }) ?? [];
-  const totals = invoiceTotals({ lines });
+  const billedLines = lines.map((line) => {
+    const product = (products ?? []).find((row) => row.id === line?.productId);
+    const soldBy = product?.soldBy === "weight" ? "weight" : "piece";
+    return { ...line, quantity: billingQuantity(soldBy, Number(line?.quantity) || 0) };
+  });
+  const totals = invoiceTotals({ lines: billedLines });
 
   useEffect(() => {
     form.reset(valuesFrom(invoice ?? null));
   }, [invoice, form]);
 
   const submit = (issue: boolean) =>
-    form.handleSubmit((values) => {
-      const result = saveInvoice(
+    form.handleSubmit(async (values) => {
+      const result = await saveInvoice(
         {
-          customerId: values.customerId,
           customerName: values.customerName,
           customerPhone: values.customerPhone,
           billTo: values.billTo,
@@ -148,50 +153,6 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Customer">
-            <div className="flex gap-2">
-              <Controller
-                control={form.control}
-                name="customerId"
-                render={({ field }) => (
-                  <Select
-                    value={field.value ?? "none"}
-                    onValueChange={(value) => {
-                      const id = value === "none" ? null : value;
-                      field.onChange(id);
-                      const customer = customers.find((row) => row.id === id);
-                      if (customer) {
-                        form.setValue("customerName", customer.name);
-                        form.setValue("customerPhone", customer.phone);
-                      }
-                    }}
-                  >
-                    <SelectTrigger className="h-9 w-full">
-                      <SelectValue placeholder={t("Walk-in or new customer")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{t("Walk-in or new customer")}</SelectItem>
-                      {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.name || customer.phone}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-lg"
-                className="shrink-0"
-                aria-label={t("Add customer")}
-                onClick={() => setCustomerOpen(true)}
-              >
-                <Plus />
-              </Button>
-            </div>
-          </Field>
           <Field label="Customer name" error={form.formState.errors.customerName?.message}>
             <Input {...form.register("customerName")} placeholder="Harbour Events Ltd" />
           </Field>
@@ -212,33 +173,34 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
         <div className="space-y-3">
           {fields.map((field, index) => {
             const line = lines[index];
+            const product = (products ?? []).find((row) => row.id === line?.productId);
+            const byWeight = product?.soldBy === "weight";
+            const billed = billedLines[index] ?? emptyLine;
             return (
               <div key={field.id} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-12">
-                <div className="sm:col-span-3">
-                  <Field label="Menu item">
+                <div className="sm:col-span-6">
+                  <Field label="Product" error={form.formState.errors.lines?.[index]?.productId?.message}>
                     <Controller
                       control={form.control}
-                      name={`lines.${index}.menuItemId`}
-                      render={({ field: menuField }) => (
+                      name={`lines.${index}.productId`}
+                      render={({ field: productField }) => (
                         <Select
-                          value={menuField.value ?? "none"}
+                          value={productField.value || undefined}
                           onValueChange={(value) => {
-                            const id = value === "none" ? null : value;
-                            menuField.onChange(id);
-                            const item = menuItems.find((row) => row.id === id);
-                            if (!item) return;
-                            form.setValue(`lines.${index}.description`, item.nameEn || item.name);
-                            form.setValue(`lines.${index}.unitPrice`, item.price);
+                            productField.onChange(value);
+                            const chosen = (products ?? []).find((row) => row.id === value);
+                            if (!chosen) return;
+                            form.setValue(`lines.${index}.unitPrice`, chosen.sellingPrice);
+                            form.setValue(`lines.${index}.quantity`, chosen.soldBy === "weight" ? 1000 : 1);
                           }}
                         >
                           <SelectTrigger className="h-9 w-full">
-                            <SelectValue placeholder={t("None")} />
+                            <SelectValue placeholder={t("Choose a product")} />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="none">{t("None")}</SelectItem>
-                            {menuItems.map((item) => (
-                              <SelectItem key={item.id} value={item.id}>
-                                {item.nameEn || item.name}
+                            {(products ?? []).map((product) => (
+                              <SelectItem key={product.id} value={product.id}>
+                                {product.name}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -247,23 +209,18 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
                     />
                   </Field>
                 </div>
-                <div className="sm:col-span-3">
-                  <Field label="Description" error={form.formState.errors.lines?.[index]?.description?.message}>
-                    <Input {...form.register(`lines.${index}.description`)} />
-                  </Field>
-                </div>
                 <div className="sm:col-span-2">
-                  <Field label="Qty">
+                  <Field label={byWeight ? "Grams" : "Qty"}>
                     <Input
                       type="number"
                       min={0}
-                      step="0.001"
+                      step="1"
                       {...form.register(`lines.${index}.quantity`, { valueAsNumber: true })}
                     />
                   </Field>
                 </div>
                 <div className="sm:col-span-2">
-                  <Field label="Price">
+                  <Field label={byWeight ? "Price per kg" : "Price"}>
                     <Input
                       type="number"
                       min={0}
@@ -296,7 +253,12 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
                 </div>
                 <div className="flex items-center justify-between sm:col-span-12">
                   <p className="text-xs text-slate-500">
-                    {formatMUR(invoiceLineNet(line ?? emptyLine))} + {formatMUR(invoiceLineVat(line ?? emptyLine))} {t("VAT")}
+                    {byWeight
+                      ? `${line?.quantity || 0} g × ${formatMUR(line?.unitPrice || 0)} / kg`
+                      : `${formatMUR(invoiceLineNet(billed))} + ${formatMUR(invoiceLineVat(billed))} ${t("VAT")}`}
+                    {byWeight
+                      ? ` · ${formatMUR(invoiceLineNet(billed))} + ${formatMUR(invoiceLineVat(billed))} ${t("VAT")}`
+                      : ""}
                   </p>
                   <Button
                     type="button"
@@ -348,17 +310,6 @@ export function InvoiceForm({ invoice }: { invoice?: Invoice | null }) {
           </div>
         </div>
       </form>
-      <CustomerForm
-        open={customerOpen}
-        onOpenChange={setCustomerOpen}
-        onCreated={(id) => {
-          const customer = useAppStore.getState().customers.find((row) => row.id === id);
-          form.setValue("customerId", id);
-          if (!customer) return;
-          form.setValue("customerName", customer.name);
-          form.setValue("customerPhone", customer.phone);
-        }}
-      />
     </div>
   );
 }

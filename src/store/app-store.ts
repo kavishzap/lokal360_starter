@@ -15,7 +15,9 @@ import { defaultCompany } from "@/lib/company";
 import { buildPayslip, defaultPayrollPolicy, employeeName, leaveDaysInRange, payrollTotals, periodBounds } from "@/lib/payroll";
 import { phoneDigits, phoneKey } from "@/lib/customers";
 import { createId, nowIso } from "@/lib/format";
+import { allocateInvoiceNumber } from "@/lib/invoice-number";
 import { nextOrderNumber } from "@/lib/orders";
+import { soldByOf } from "@/lib/products";
 import { emptyData, loadAppData, resetAppData, saveAppData } from "@/lib/storage";
 import { DATA_SLICES, type DataSlice } from "@/lib/data-slices";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
@@ -72,7 +74,9 @@ type CategoryInput = Pick<
 type UnitInput = Pick<MeasurementUnit, "name" | "abbreviation" | "isActive">;
 type IngredientInput = Pick<Ingredient, "name" | "description" | "unitId" | "isActive">;
 type MenuItemInput = Omit<MenuItem, "id" | "createdAt" | "updatedAt">;
-type ProductInput = Pick<Product, "name" | "sellingPrice" | "buyingPrice" | "barcode" | "image">;
+type ProductInput = Pick<Product, "name" | "sellingPrice" | "buyingPrice" | "barcode" | "image"> & {
+  soldBy?: Product["soldBy"];
+};
 type OrderInput = {
   tableId: string;
   status: OrderStatus;
@@ -111,14 +115,12 @@ type PurchaseInput = {
   lines: PurchaseLineInput[];
 };
 type InvoiceLineInput = {
-  description: string;
-  menuItemId: string | null;
+  productId: string;
   quantity: number;
   unitPrice: number;
   vatRate: number;
 };
 type InvoiceInput = {
-  customerId: string | null;
   customerName: string;
   customerPhone: string;
   billTo: string;
@@ -140,7 +142,7 @@ type ExpenseInput = {
   date: string;
   payment: PurchasePayment;
   notes: string;
-  lines: { description: string; accountId: string; amount: number }[];
+  lines: { description: string; amount: number }[];
 };
 type AssetInput = {
   name: string;
@@ -241,8 +243,16 @@ interface AppState extends AppData {
   deletePurchase: (id: string) => ActionResult;
   createExpense: (input: ExpenseInput) => ActionResult;
   deleteExpense: (id: string) => ActionResult;
-  saveInvoice: (input: InvoiceInput, id?: string) => ActionResult;
-  issueInvoice: (id: string) => ActionResult;
+  saveInvoice: (input: InvoiceInput, id?: string) => Promise<ActionResult>;
+  issueInvoice: (id: string) => Promise<ActionResult>;
+  saveSale: (input: {
+    customerName: string;
+    customerPhone: string;
+    date: string;
+    notes: string;
+    payment: "cash" | "bank";
+    lines: InvoiceLineInput[];
+  }) => Promise<ActionResult>;
   recordInvoicePayment: (id: string, input: InvoicePaymentInput) => ActionResult;
   voidInvoice: (id: string) => ActionResult;
   deleteInvoice: (id: string) => ActionResult;
@@ -983,6 +993,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       name,
       sellingPrice: money(input.sellingPrice),
       buyingPrice: money(input.buyingPrice),
+      soldBy: soldByOf(input.soldBy),
       barcode,
       image: input.image,
       createdAt: now,
@@ -1018,6 +1029,7 @@ export const useAppStore = create<AppState>((set, get) => ({
               name,
               sellingPrice: money(input.sellingPrice),
               buyingPrice: money(input.buyingPrice),
+              soldBy: soldByOf(input.soldBy),
               barcode,
               image: input.image,
               updatedAt: nowIso(),
@@ -1064,6 +1076,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         name,
         sellingPrice: money(row.sellingPrice),
         buyingPrice: money(row.buyingPrice),
+        soldBy: soldByOf("piece"),
         barcode,
         image: null,
         createdAt: now,
@@ -1240,25 +1253,21 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   createOrder: (input) => {
     const state = get();
-    const table = state.tables.find((row) => row.id === input.tableId);
-    if (!table) return { ok: false, error: "Select a table." };
-    if (!input.items.length) return { ok: false, error: "Add at least one menu item." };
-    if (input.items.some((item) => item.quantity < 1)) {
-      return { ok: false, error: "Item quantities must be at least 1." };
-    }
+    const prepared = prepareOrderItems(state, input);
+    if ("error" in prepared) return { ok: false, error: prepared.error };
     const linked = linkCustomer(state.customers, input.customerName, input.customerPhone);
     if (linked.error) return { ok: false, error: linked.error };
     const order: Order = {
       id: createId(),
       orderNumber: nextOrderNumber(state.orders),
-      tableId: table.id,
-      zoneId: table.zoneId,
+      tableId: prepared.tableId,
+      zoneId: prepared.zoneId,
       customerId: linked.customerId,
       customerName: linked.customerName,
       customerPhone: linked.customerPhone,
       status: input.status,
       notes: input.notes.trim(),
-      items: input.items.map((item) => ({ ...item, id: createId() })),
+      items: prepared.items,
       createdAt: nowIso(),
       updatedAt: nowIso(),
     };
@@ -1273,12 +1282,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   updateOrder: (id, input) => {
     const state = get();
-    const table = state.tables.find((row) => row.id === input.tableId);
-    if (!table) return { ok: false, error: "Select a table." };
-    if (!input.items.length) return { ok: false, error: "Add at least one menu item." };
-    if (input.items.some((item) => item.quantity < 1)) {
-      return { ok: false, error: "Item quantities must be at least 1." };
-    }
+    const prepared = prepareOrderItems(state, input);
+    if ("error" in prepared) return { ok: false, error: prepared.error };
     const linked = linkCustomer(state.customers, input.customerName, input.customerPhone);
     if (linked.error) return { ok: false, error: linked.error };
     const next = {
@@ -1289,17 +1294,14 @@ export const useAppStore = create<AppState>((set, get) => ({
         order.id === id
           ? {
               ...order,
-              tableId: table.id,
-              zoneId: table.zoneId,
+              tableId: prepared.tableId,
+              zoneId: prepared.zoneId,
               customerId: linked.customerId,
               customerName: linked.customerName,
               customerPhone: linked.customerPhone,
               status: input.status,
               notes: input.notes.trim(),
-              items: input.items.map((item) => ({
-                ...item,
-                id: createId(),
-              })),
+              items: prepared.items,
               updatedAt: nowIso(),
             }
           : order
@@ -1550,14 +1552,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!input.payee.trim()) return { ok: false, error: "Payee is required." };
     if (!input.date) return { ok: false, error: "Date is required." };
     if (!input.lines.length) return { ok: false, error: "Add at least one expense line." };
-    if (input.lines.some((line) => !line.description.trim() || !line.accountId || line.amount <= 0)) {
-      return { ok: false, error: "Each line needs a description, account and amount." };
+    if (input.lines.some((line) => !line.description.trim() || line.amount <= 0)) {
+      return { ok: false, error: "Each line needs a description and an amount." };
     }
-    const invalidAccount = input.lines.some((line) => {
-      const account = state.accounts.find((row) => row.id === line.accountId);
-      return !account || account.type !== "expense";
-    });
-    if (invalidAccount) return { ok: false, error: "Expense lines must use an expense account." };
+    const expenseAccount = accountByCode(state.accounts, SYSTEM_ACCOUNT_CODES.expenses);
+    if (!expenseAccount) {
+      return { ok: false, error: "The operating expense account is missing from the chart of accounts." };
+    }
     const creditAccount = creditAccountForPayment(state.accounts, input.payment);
     if (!creditAccount) {
       return { ok: false, error: "Required accounts are missing from the chart of accounts." };
@@ -1567,7 +1568,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const lines = input.lines.map((line) => ({
       id: createId(),
       description: line.description.trim(),
-      accountId: line.accountId,
+      accountId: expenseAccount.id,
       amount: Number(line.amount.toFixed(2)),
     }));
     const total = expenseTotal({ lines });
@@ -1589,7 +1590,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     };
     const debitLines = lines.map((line) => ({
       id: createId(),
-      accountId: line.accountId,
+      accountId: expenseAccount.id,
       description: line.description,
       debit: line.amount,
       credit: 0,
@@ -1640,7 +1641,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set(next);
     return { ok: true };
   },
-  saveInvoice: (input, id) => {
+  saveInvoice: async (input, id) => {
     const state = get();
     const existing = id ? state.invoices.find((row) => row.id === id) : undefined;
     if (id && !existing) return { ok: false, error: "Invoice not found." };
@@ -1652,6 +1653,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     let invoice = prepared.invoice;
     let journals = state.journalEntries;
     if (input.issue) {
+      if (!invoice.number) {
+        const allocated = await allocateInvoiceNumber(state.invoices.map((row) => row.number));
+        if (!allocated.ok) return allocated;
+        invoice = { ...invoice, number: allocated.number };
+      }
       const posted = postInvoice(state.accounts, journals, invoice);
       if ("error" in posted) return { ok: false, error: posted.error };
       invoice = posted.invoice;
@@ -1669,12 +1675,18 @@ export const useAppStore = create<AppState>((set, get) => ({
     set(next);
     return { ok: true, id: invoice.id };
   },
-  issueInvoice: (id) => {
+  issueInvoice: async (id) => {
     const state = get();
     const invoice = state.invoices.find((row) => row.id === id);
     if (!invoice) return { ok: false, error: "Invoice not found." };
     if (invoice.status !== "draft") return { ok: false, error: "Only a draft invoice can be issued." };
-    const posted = postInvoice(state.accounts, state.journalEntries, invoice);
+    let current = invoice;
+    if (!current.number) {
+      const allocated = await allocateInvoiceNumber(state.invoices.map((row) => row.number));
+      if (!allocated.ok) return allocated;
+      current = { ...current, number: allocated.number };
+    }
+    const posted = postInvoice(state.accounts, state.journalEntries, current);
     if ("error" in posted) return { ok: false, error: posted.error };
     const next = {
       ...snapshot(state),
@@ -1684,6 +1696,86 @@ export const useAppStore = create<AppState>((set, get) => ({
     persist(next);
     set(next);
     return { ok: true, id };
+  },
+  saveSale: async (input) => {
+    const state = get();
+    const prepared = prepareInvoice(state, {
+      customerName: input.customerName.trim() || "Cash sale",
+      customerPhone: input.customerPhone,
+      billTo: "",
+      date: input.date,
+      dueDate: input.date,
+      notes: input.notes,
+      issue: true,
+      lines: input.lines,
+    });
+    if ("error" in prepared) return { ok: false, error: prepared.error };
+    const allocated = await allocateInvoiceNumber(state.invoices.map((row) => row.number));
+    if (!allocated.ok) return allocated;
+    const posted = postInvoice(state.accounts, state.journalEntries, {
+      ...prepared.invoice,
+      number: allocated.number,
+      source: "sale",
+    });
+    if ("error" in posted) return { ok: false, error: posted.error };
+    const totals = invoiceTotals(posted.invoice);
+    const cashAccount =
+      input.payment === "cash"
+        ? accountByCode(state.accounts, SYSTEM_ACCOUNT_CODES.cash)
+        : accountByCode(state.accounts, SYSTEM_ACCOUNT_CODES.bank);
+    const receivable = accountByCode(state.accounts, SYSTEM_ACCOUNT_CODES.receivable);
+    if (!cashAccount || !receivable) {
+      return { ok: false, error: "Cash, bank or accounts receivable is missing from the chart of accounts." };
+    }
+    const paymentJournalId = createId();
+    const payment: InvoicePayment = {
+      id: createId(),
+      date: input.date,
+      amount: totals.gross,
+      method: input.payment,
+      reference: "",
+      journalEntryId: paymentJournalId,
+    };
+    const paymentJournal: JournalEntry = {
+      id: paymentJournalId,
+      number: nextDocumentNumber("JNL", [...state.journalEntries, posted.journal].map((row) => row.number)),
+      date: input.date,
+      description: `Payment ${posted.invoice.number}`.trim(),
+      source: "invoice",
+      sourceId: posted.invoice.id,
+      lines: [
+        {
+          id: createId(),
+          accountId: cashAccount.id,
+          description: posted.invoice.customerName || posted.invoice.number,
+          debit: totals.gross,
+          credit: 0,
+        },
+        {
+          id: createId(),
+          accountId: receivable.id,
+          description: posted.invoice.number,
+          debit: 0,
+          credit: totals.gross,
+        },
+      ],
+      createdAt: nowIso(),
+    };
+    const paid: Invoice = {
+      ...posted.invoice,
+      payments: [payment],
+      status: "paid",
+      updatedAt: nowIso(),
+    };
+    const next = {
+      ...snapshot(state),
+      customers: prepared.customers,
+      invoices: [paid, ...state.invoices],
+      journalEntries: [paymentJournal, posted.journal, ...state.journalEntries],
+    };
+    persist(next);
+    set(next);
+    return { ok: true, id: paid.id };
   },
   recordInvoicePayment: (id, input) => {
     const state = get();
@@ -2671,64 +2763,83 @@ function validateAccountInput(accounts: Account[], input: AccountInput, id?: str
   return null;
 }
 
+function prepareOrderItems(
+  state: AppState,
+  input: OrderInput
+): { error: string } | { tableId: string; zoneId: string; items: OrderItem[] } {
+  const table = input.tableId ? state.tables.find((row) => row.id === input.tableId) : null;
+  if (input.tableId && !table) return { error: "Select a table." };
+  if (!input.items.length) return { error: "Add at least one product." };
+  const items: OrderItem[] = [];
+  for (const item of input.items) {
+    if (!(item.quantity > 0) || item.unitPrice < 0) {
+      return { error: "Each product needs a quantity and a price." };
+    }
+    const product = item.productId
+      ? (state.products ?? []).find((row) => row.id === item.productId)
+      : undefined;
+    if (item.productId && !product) return { error: "Choose a product." };
+    if (!product && !item.menuItemId) return { error: "Choose a product." };
+    items.push({
+      id: createId(),
+      menuItemId: item.menuItemId || "",
+      categoryId: item.categoryId || "",
+      productId: product?.id ?? null,
+      name: product?.name || item.name,
+      quantity: item.quantity,
+      unitPrice: money(item.unitPrice),
+    });
+  }
+  return { tableId: table?.id ?? "", zoneId: table?.zoneId ?? "", items };
+}
+
 function prepareInvoice(
   state: AppState,
   input: InvoiceInput,
   existing?: Invoice
 ): { invoice: Invoice; customers: Customer[] } | { error: string } {
-  if (!input.customerName.trim() && !input.customerId) return { error: "Customer name is required." };
+  if (!input.customerName.trim()) return { error: "Customer name is required." };
   if (!input.date) return { error: "Invoice date is required." };
   if (!input.dueDate) return { error: "Due date is required." };
   if (!input.lines.length) return { error: "Add at least one line." };
   if (
     input.lines.some(
       (line) =>
-        !line.description.trim() ||
+        !line.productId ||
         line.quantity <= 0 ||
         line.unitPrice < 0 ||
         (line.vatRate !== 0 && line.vatRate !== 15)
     )
   ) {
-    return { error: "Each line needs a description, quantity, price and a VAT rate of 0 or 15." };
+    return { error: "Each line needs a product, a quantity, a price and a VAT rate of 0 or 15." };
   }
-  let customers = state.customers;
-  let customerId = input.customerId;
-  let customerName = input.customerName.trim();
-  let customerPhone = input.customerPhone.trim();
-  if (customerId) {
-    const customer = customers.find((row) => row.id === customerId);
-    if (!customer) return { error: "Customer not found." };
-    customerName = customerName || customer.name;
-    customerPhone = customer.phone;
-  } else {
-    const linked = linkCustomer(customers, customerName, customerPhone);
-    if (linked.error) return { error: linked.error };
-    if (!linked.customerName) return { error: "Customer name is required." };
-    customers = linked.customers;
-    customerId = linked.customerId;
-    customerName = linked.customerName;
-    customerPhone = linked.customerPhone;
-  }
+  const customerName = input.customerName.trim();
+  const customerPhone = input.customerPhone.trim();
   const now = nowIso();
-  const lines: InvoiceLine[] = input.lines.map((line) => ({
-    id: createId(),
-    description: line.description.trim(),
-    menuItemId: line.menuItemId,
-    quantity: line.quantity,
-    unitPrice: money(line.unitPrice),
-    vatRate: line.vatRate,
-  }));
+  const lines: InvoiceLine[] = [];
+  for (const line of input.lines) {
+    const product = (state.products ?? []).find((row) => row.id === line.productId);
+    if (!product) return { error: "Choose a product." };
+    const soldBy = soldByOf(product.soldBy);
+    const quantity = soldBy === "weight" ? Number((line.quantity / 1000).toFixed(3)) : line.quantity;
+    if (!(quantity > 0)) return { error: "Each line needs a product, a quantity, a price and a VAT rate of 0 or 15." };
+    lines.push({
+      id: createId(),
+      description: product.name,
+      menuItemId: null,
+      productId: product.id,
+      quantity,
+      unitPrice: money(line.unitPrice),
+      vatRate: line.vatRate,
+    });
+  }
   return {
-    customers,
+    customers: state.customers,
     invoice: {
       id: existing?.id ?? createId(),
-      number:
-        existing?.number ??
-        nextDocumentNumber(
-          "INV",
-          state.invoices.map((row) => row.number)
-        ),
-      customerId,
+      number: existing?.number ?? "",
+      source: existing?.source ?? "invoice",
+      customerId: null,
       customerName,
       customerPhone,
       billTo: input.billTo.trim(),

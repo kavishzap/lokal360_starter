@@ -23,11 +23,13 @@ export function ReportShell({
   title,
   description,
   query,
+  actions,
   children,
 }: {
   title: string;
   description: string;
   query: ReportQuery;
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const company = useAppStore((state) => state.company);
@@ -79,16 +81,18 @@ export function ReportShell({
               </SelectContent>
             </Select>
           </label>
-          <Button
-            className="h-9"
-            onClick={() =>
-              toast.message("PDF export is not connected yet.", {
-                description: `${title} for ${audienceMeta?.label}, ${query.label}.`,
-              })
-            }
-          >
-            <FileDown /> {t("Generate PDF")}
-          </Button>
+          {actions ?? (
+            <Button
+              className="h-9"
+              onClick={() =>
+                toast.message("PDF export is not connected yet.", {
+                  description: `${title} for ${audienceMeta?.label}, ${query.label}.`,
+                })
+              }
+            >
+              <FileDown /> {t("Generate PDF")}
+            </Button>
+          )}
         </div>
         {query.period === "custom" ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">

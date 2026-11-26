@@ -41,7 +41,7 @@ test("rejects an empty password and a wrong password, then signs in", async ({ p
   await expect(page.getByText("Alex Martin").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Operations" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Products", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Orders", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sales", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Zones", exact: true })).toHaveCount(0);
 });
 

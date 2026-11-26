@@ -50,7 +50,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: UtensilsCrossed,
     children: [
       { href: "/dashboard/products", label: "Products", icon: Package },
-      { href: "/dashboard/orders", label: "Orders", icon: ClipboardList },
+      { href: "/dashboard/sales", label: "Sales", icon: ClipboardList },
       { href: "/dashboard/data-import", label: "Data import", icon: FileSpreadsheet },
     ],
   },
@@ -60,8 +60,7 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: Landmark,
     children: [
       { href: "/dashboard/invoices", label: "Invoicing", icon: FileText },
-      { href: "/dashboard/expenses", label: "Expenses", icon: Receipt },
-      { href: "/dashboard/reports/expenses", label: "Expense report", icon: Receipt },
+      { href: "/dashboard/expenses", label: "Expense and report", icon: Receipt },
       { href: "/dashboard/reports/sales", label: "Sales report", icon: TrendingUp },
       { href: "/dashboard/reports/pnl", label: "P&L", icon: Calculator },
     ],
@@ -166,12 +165,12 @@ export const PAGE_META: Record<string, { title: string; crumbs: { label: string;
         { label: "Customers" },
       ],
     },
-    "/dashboard/orders": {
-      title: "Orders",
+    "/dashboard/sales": {
+      title: "Sales",
       crumbs: [
         { label: "Dashboard", href: "/dashboard" },
         { label: "Operations" },
-        { label: "Orders" },
+        { label: "Sales" },
       ],
     },
     "/dashboard/inventory": {
@@ -224,11 +223,11 @@ export const PAGE_META: Record<string, { title: string; crumbs: { label: string;
       ],
     },
     "/dashboard/expenses": {
-      title: "Expenses",
+      title: "Expense and report",
       crumbs: [
         { label: "Dashboard", href: "/dashboard" },
         { label: "Accounting" },
-        { label: "Expenses" },
+        { label: "Expense and report" },
       ],
     },
     "/dashboard/assets": {
@@ -369,6 +368,42 @@ export const PAGE_META: Record<string, { title: string; crumbs: { label: string;
       crumbs: [{ label: "Dashboard", href: "/dashboard" }, { label: "Settings" }],
     },
   };
+
+export type WorkspaceTab = {
+  key: string;
+  href: string;
+  title: string;
+};
+
+function moduleRoots() {
+  const roots: { href: string; label: string }[] = [];
+  for (const section of NAV_SECTIONS) {
+    if (section.href && section.href !== "/dashboard") {
+      roots.push({ href: section.href, label: section.label });
+    }
+    for (const child of section.children ?? []) {
+      if (!child.locked) roots.push({ href: child.href, label: child.label });
+    }
+  }
+  return roots.sort((a, b) => b.href.length - a.href.length);
+}
+
+export function workspaceTab(pathname: string): WorkspaceTab {
+  if (pathname === "/dashboard") return { key: "/dashboard", href: "/dashboard", title: "Dashboard" };
+  const match = moduleRoots().find((root) => pathname === root.href || pathname.startsWith(`${root.href}/`));
+  if (match) return { key: match.href, href: pathname, title: match.label };
+  return { key: pathname, href: pathname, title: pageMeta(pathname).title };
+}
+
+export function iconForPath(href: string): LucideIcon {
+  if (href === "/dashboard") return LayoutDashboard;
+  for (const section of NAV_SECTIONS) {
+    if (section.href === href) return section.icon;
+    const child = section.children?.find((item) => item.href === href);
+    if (child) return child.icon;
+  }
+  return FileText;
+}
 
 export function pageMeta(pathname: string) {
   const known = PAGE_META[pathname];

@@ -13,6 +13,7 @@ const FOLDERS = [
   "bg-[#4CC3D9]",
   "bg-[#F27AA6]",
   "bg-[#7BC67E]",
+  "bg-[#C45C26]",
 ];
 
 function FolderGhost({ color }: { color: string }) {
@@ -27,6 +28,11 @@ function BoardSkeleton() {
   return (
     <div className="mx-auto max-w-7xl">
       <div className="mb-6 h-8 w-44 animate-pulse rounded-lg bg-slate-200" />
+      <div className="mb-4 grid gap-3 sm:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div key={index} className="h-24 animate-pulse rounded-2xl bg-white shadow-[0_8px_24px_rgba(15,23,42,0.06)]" />
+        ))}
+      </div>
       <div className="grid gap-4">
         <section className="rounded-2xl bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.06)]">
           <div className="mb-4 h-4 w-28 animate-pulse rounded bg-slate-200" />
@@ -38,9 +44,9 @@ function BoardSkeleton() {
         </section>
         <section className="rounded-2xl bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.06)]">
           <div className="mb-4 h-4 w-32 animate-pulse rounded bg-slate-200" />
-          <div className="grid grid-cols-2 gap-3 pt-2 md:grid-cols-3 lg:grid-cols-5">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <FolderGhost key={index} color={FOLDERS[(index + 2) % FOLDERS.length]} />
+          <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <FolderGhost key={index} color={FOLDERS[index + 4]} />
             ))}
           </div>
         </section>

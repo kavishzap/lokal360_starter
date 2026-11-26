@@ -1,151 +1,156 @@
 "use client";
 
 import { useMemo } from "react";
+import { FileSpreadsheet, FileText } from "lucide-react";
 import { ReportShell } from "@/components/reports/report-shell";
+import { Button } from "@/components/ui/button";
 import { useReportQuery } from "@/hooks/use-report-query";
-import { expenseTotal, invoiceTotals, purchaseTotal } from "@/lib/accounting";
+import { useTranslate } from "@/i18n/use-translate";
 import { formatMUR } from "@/lib/format";
-import { orderTotal } from "@/lib/orders";
-import { inDateRange, percent } from "@/lib/reports";
+import { pnlLegalNote, pnlNarrative, pnlStatementRows, downloadPnlExcel, downloadPnlPdf } from "@/lib/pnl-export";
+import { MRA_VAT_REGISTRATION_TURNOVER, REPORT_AUDIENCES, mraStatement } from "@/lib/reports";
 import { useAppStore } from "@/store/app-store";
 
 export default function PnlReportPage() {
+  const { t } = useTranslate();
+  const company = useAppStore((state) => state.company);
   const orders = useAppStore((state) => state.orders);
   const invoices = useAppStore((state) => state.invoices);
-  const purchases = useAppStore((state) => state.purchases ?? []);
   const expenses = useAppStore((state) => state.expenses ?? []);
-  const journals = useAppStore((state) => state.journalEntries);
-  const accounts = useAppStore((state) => state.accounts);
   const query = useReportQuery();
 
-  const figures = useMemo(() => {
-    const sales =
-      orders
-        .filter((order) => order.status !== "cancelled" && inDateRange(order.createdAt, query.from, query.to))
-        .reduce((sum, order) => sum + orderTotal(order), 0) +
-      invoices
-        .filter(
-          (invoice) =>
-            invoice.status !== "draft" &&
-            invoice.status !== "void" &&
-            inDateRange(invoice.date, query.from, query.to)
-        )
-        .reduce((sum, invoice) => sum + invoiceTotals(invoice).net, 0);
-    const cogs = purchases
-      .filter((purchase) => inDateRange(purchase.date, query.from, query.to))
-      .reduce((sum, purchase) => sum + purchaseTotal(purchase), 0);
-    const opex = expenses
-      .filter((expense) => inDateRange(expense.date, query.from, query.to))
-      .reduce((sum, expense) => sum + expenseTotal(expense), 0);
-    const depreciation = journals
-      .filter((entry) => entry.source === "depreciation" && inDateRange(entry.date, query.from, query.to))
-      .reduce(
-        (sum, entry) => sum + entry.lines.reduce((lineSum, line) => lineSum + line.debit, 0),
-        0
-      );
-    const wageIds = new Set(
-      accounts.filter((account) => ["5300", "5310", "5320", "5330", "5340"].includes(account.code)).map((account) => account.id)
-    );
-    const wages = journals
-      .filter((entry) => entry.source === "payroll" && inDateRange(entry.date, query.from, query.to))
-      .reduce(
-        (sum, entry) =>
-          sum + entry.lines.filter((line) => wageIds.has(line.accountId)).reduce((lineSum, line) => lineSum + line.debit, 0),
-        0
-      );
-    const gross = sales - cogs;
-    const net = gross - opex - wages - depreciation;
-    return { sales, cogs, opex, wages, depreciation, gross, net };
-  }, [orders, invoices, purchases, expenses, journals, accounts, query.from, query.to]);
+  const figures = useMemo(
+    () =>
+      mraStatement(
+        { orders: orders ?? [], invoices: invoices ?? [], expenses },
+        query.from,
+        query.to
+      ),
+    [orders, invoices, expenses, query.from, query.to]
+  );
 
   const ownerView = query.audience === "owner";
-  const margin = percent(figures.net, figures.sales);
-  const lines = [
-    { label: ownerView ? "Sales" : "Food sales", amount: figures.sales, tone: "default" as const },
-    {
-      label: ownerView ? "Food and supplies bought" : "Cost of goods (purchases)",
-      amount: -figures.cogs,
-      tone: "muted" as const,
-    },
-    { label: "Gross profit", amount: figures.gross, tone: "emphasis" as const },
-    {
-      label: ownerView ? "Running the restaurant" : "Operating expenses",
-      amount: -figures.opex,
-      tone: "muted" as const,
-    },
-    { label: ownerView ? "Wages and contributions" : "Payroll", amount: -figures.wages, tone: "muted" as const },
-    { label: "Depreciation", amount: -figures.depreciation, tone: "muted" as const },
-    { label: ownerView ? "What is left" : "Net profit / (loss)", amount: figures.net, tone: "total" as const },
-  ];
+  const vatRegistered = Boolean(company.vatNumber?.trim());
+  const audienceLabel = REPORT_AUDIENCES.find((row) => row.value === query.audience)?.label ?? "Business owner";
+  const rows = pnlStatementRows(figures);
+  const vatLabels = new Set(["Output VAT at 15%", "Input VAT", "VAT payable to the MRA"]);
+  const trading = rows.filter((row) => !vatLabels.has(row.label));
+  const vatRows = rows.filter((row) => vatLabels.has(row.label));
+  const needsVatRegistration = !vatRegistered && figures.turnover > MRA_VAT_REGISTRATION_TURNOVER;
+
+  function exportStatement(kind: "pdf" | "excel") {
+    const input = {
+      company,
+      from: query.from,
+      to: query.to,
+      periodLabel: query.label,
+      audienceLabel,
+      figures,
+      vatRegistered,
+    };
+    if (kind === "pdf") return downloadPnlPdf(input);
+    return downloadPnlExcel(input);
+  }
 
   return (
     <ReportShell
       title="Profit and loss"
-      description="Sales less purchases, operating expenses and depreciation. Switch period or audience and the statement recalculates."
+      description="Trading account and profit and loss in Mauritian rupees. VAT is kept out of profit, and company income tax is 15%."
       query={query}
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="h-9 bg-white px-3" onClick={() => void exportStatement("pdf")}>
+            <FileText />
+            {t("Export PDF")}
+          </Button>
+          <Button variant="outline" className="h-9 bg-white px-3" onClick={() => void exportStatement("excel")}>
+            <FileSpreadsheet />
+            {t("Export Excel")}
+          </Button>
+        </div>
+      }
     >
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-lg bg-slate-50 px-4 py-3">
-          <p className="text-xs tracking-wide text-slate-500 uppercase">Sales</p>
-          <p className="mt-1 text-xl font-semibold">{formatMUR(figures.sales)}</p>
+          <p className="text-xs tracking-wide text-slate-500 uppercase">{t("Turnover")}</p>
+          <p className="mt-1 text-xl font-semibold">{formatMUR(figures.turnover)}</p>
         </div>
         <div className="rounded-lg bg-slate-50 px-4 py-3">
-          <p className="text-xs tracking-wide text-slate-500 uppercase">Gross profit</p>
-          <p className="mt-1 text-xl font-semibold">{formatMUR(figures.gross)}</p>
+          <p className="text-xs tracking-wide text-slate-500 uppercase">{t("Expenses")}</p>
+          <p className="mt-1 text-xl font-semibold">{formatMUR(figures.expenses)}</p>
         </div>
         <div className="rounded-lg bg-slate-50 px-4 py-3">
-          <p className="text-xs tracking-wide text-slate-500 uppercase">
-            {ownerView ? "Left after costs" : "Net profit"}
-          </p>
-          <p className={`mt-1 text-xl font-semibold ${figures.net < 0 ? "text-red-600" : ""}`}>
-            {formatMUR(figures.net)}
+          <p className="text-xs tracking-wide text-slate-500 uppercase">{t("Income tax at 15%")}</p>
+          <p className="mt-1 text-xl font-semibold">{formatMUR(figures.incomeTax)}</p>
+        </div>
+        <div className="rounded-lg bg-slate-50 px-4 py-3">
+          <p className="text-xs tracking-wide text-slate-500 uppercase">{t("Profit / (loss) for the period")}</p>
+          <p className={`mt-1 text-xl font-semibold ${figures.profitForPeriod < 0 ? "text-red-600" : ""}`}>
+            {formatMUR(figures.profitForPeriod)}
           </p>
         </div>
       </div>
 
-      {ownerView ? (
-        <p className="mb-6 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-          {figures.sales === 0
-            ? "No sales in this period. Try This year to include the sample September tickets."
-            : figures.net >= 0
-              ? `The restaurant kept ${formatMUR(figures.net)} from ${formatMUR(figures.sales)} of sales (${margin}% margin).`
-              : `The restaurant spent ${formatMUR(Math.abs(figures.net))} more than it took in. Sales were ${formatMUR(figures.sales)}.`}
+      <p className="mb-6 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+        {t(pnlNarrative(figures))}
+      </p>
+
+      {needsVatRegistration ? (
+        <p className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {t("Taxable turnover exceeds Rs 3,000,000. VAT registration is compulsory.")}
         </p>
-      ) : (
-        <p className="mb-6 text-xs text-slate-500">
-          Net margin {margin}%. Purchases are treated as cost of goods. Depreciation is taken from posted asset charges.
-        </p>
-      )}
+      ) : null}
 
       <table className="w-full text-sm">
         <thead className="text-left text-xs tracking-wide text-slate-500 uppercase">
           <tr>
-            <th className="py-2">{ownerView ? "Line" : "Particulars"}</th>
-            <th className="py-2 text-right">Amount</th>
-            {ownerView ? <th className="py-2 text-right">Of sales</th> : null}
+            <th className="py-2">{ownerView ? t("Line") : t("Particulars")}</th>
+            <th className="py-2 text-right">{t("Amount")}</th>
+            {ownerView ? <th className="py-2 text-right">{t("Of turnover")}</th> : null}
           </tr>
         </thead>
         <tbody>
-          {lines.map((line) => (
+          {trading.map((line) => (
             <tr
               key={line.label}
               className={
-                line.tone === "total"
+                line.label === "Profit / (loss) for the period"
                   ? "border-t-2 border-slate-900 font-semibold"
-                  : line.tone === "emphasis"
+                  : line.strong
                     ? "border-t font-medium"
                     : "border-t border-slate-100"
               }
             >
-              <td className="py-3">{line.label}</td>
-              <td className="py-3 text-right">{formatMUR(line.amount)}</td>
-              {ownerView ? (
-                <td className="py-3 text-right">{percent(Math.abs(line.amount), figures.sales)}%</td>
-              ) : null}
+              <td className="py-3">{t(line.label)}</td>
+              <td className={`py-3 text-right ${line.amount < 0 ? "text-red-600" : ""}`}>{formatMUR(line.amount)}</td>
+              {ownerView ? <td className="py-3 text-right">{line.share}</td> : null}
             </tr>
           ))}
         </tbody>
       </table>
+
+      <h3 className="mt-8 mb-1 text-sm font-semibold text-slate-900">{t("VAT account")}</h3>
+      <p className="mb-3 text-xs text-slate-500">
+        {t("Not part of profit. Output VAT on invoices is owed to the Mauritius Revenue Authority.")}
+      </p>
+      <table className="w-full text-sm">
+        <tbody>
+          {vatRows.map((line) => (
+            <tr key={line.label} className={line.strong ? "border-t font-medium" : "border-t border-slate-100"}>
+              <td className="py-3">{t(line.label)}</td>
+              <td className="py-3 text-right">{formatMUR(line.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {ownerView ? null : (
+        <ul className="mt-6 space-y-1 text-xs text-slate-500">
+          {pnlLegalNote(figures, vatRegistered).map((line) => (
+            <li key={line}>{t(line)}</li>
+          ))}
+        </ul>
+      )}
     </ReportShell>
   );
 }

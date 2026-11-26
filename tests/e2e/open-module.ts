@@ -17,6 +17,7 @@ const HIDDEN: Record<string, string> = {
   Ledger: "/dashboard/ledger",
   Cashbook: "/dashboard/cashbook",
   Assets: "/dashboard/assets",
+  "Expense report": "/dashboard/reports/expenses",
 };
 
 export function hiddenModule(label: string) {

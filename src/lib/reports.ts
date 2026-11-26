@@ -1,3 +1,6 @@
+import { expenseTotal, invoiceLineVat, invoiceTotals, money } from "@/lib/accounting";
+import { orderTotal } from "@/lib/orders";
+import type { Expense, Invoice, Order } from "@/types";
 import {
   endOfMonth,
   endOfQuarter,
@@ -84,7 +87,111 @@ export function inDateRange(value: string, from: string, to: string) {
   return day >= from && day <= to;
 }
 
+export function tradingTotals(
+  input: { orders: Order[]; invoices: Invoice[]; expenses: Expense[] },
+  from: string,
+  to: string
+) {
+  const counted = input.invoices.filter(
+    (invoice) => invoice.status !== "draft" && invoice.status !== "void" && inDateRange(invoice.date, from, to)
+  );
+  const till = money(
+    counted
+      .filter((invoice) => invoice.source === "sale")
+      .reduce((sum, invoice) => sum + invoiceTotals(invoice).net, 0)
+  );
+  const sales = money(
+    till +
+      input.orders
+        .filter((order) => order.status !== "cancelled" && inDateRange(order.createdAt, from, to))
+        .reduce((sum, order) => sum + orderTotal(order), 0)
+  );
+  const invoices = money(
+    counted
+      .filter((invoice) => invoice.source !== "sale")
+      .reduce((sum, invoice) => sum + invoiceTotals(invoice).net, 0)
+  );
+  const expenses = money(
+    input.expenses
+      .filter((expense) => inDateRange(expense.date, from, to))
+      .reduce((sum, expense) => sum + expenseTotal(expense), 0)
+  );
+  const income = money(sales + invoices);
+  return { sales, invoices, expenses, income, profit: money(income - expenses) };
+}
+
+export function currentYearTotals(
+  input: { orders: Order[]; invoices: Invoice[]; expenses: Expense[] },
+  today = new Date()
+) {
+  const { from, to } = rangeForPeriod("this_year", "", "", today);
+  const totals = tradingTotals(input, from, to);
+  return { sales: totals.income, expense: totals.expenses, profit: totals.profit };
+}
+
 export function percent(part: number, whole: number) {
   if (!whole) return 0;
   return Number(((part / whole) * 100).toFixed(1));
+}
+
+/** Company income tax for a local business. Export and freeport manufacturing use 3%. */
+export const MRA_COMPANY_TAX_RATE = 0.15;
+/** CSR is 2% of the previous year's chargeable income, so it is not deducted here. */
+export const MRA_CSR_RATE = 0.02;
+/** Corporate Climate Responsibility Levy, only once turnover exceeds Rs 50 million. */
+export const MRA_CCR_RATE = 0.02;
+export const MRA_CCR_TURNOVER = 50_000_000;
+/** Compulsory VAT registration once taxable turnover exceeds Rs 3 million. */
+export const MRA_VAT_REGISTRATION_TURNOVER = 3_000_000;
+
+export type MraStatement = {
+  sales: number;
+  invoices: number;
+  turnover: number;
+  costOfSales: number;
+  grossProfit: number;
+  expenses: number;
+  profitBeforeTax: number;
+  chargeableIncome: number;
+  incomeTax: number;
+  ccrLevy: number;
+  profitForPeriod: number;
+  outputVat: number;
+  csrForNextYear: number;
+};
+
+export function mraStatement(
+  input: { orders: Order[]; invoices: Invoice[]; expenses: Expense[] },
+  from: string,
+  to: string
+): MraStatement {
+  const traded = tradingTotals(input, from, to);
+  const outputVat = money(
+    input.invoices
+      .filter(
+        (invoice) =>
+          invoice.status !== "draft" && invoice.status !== "void" && inDateRange(invoice.date, from, to)
+      )
+      .reduce((sum, invoice) => sum + invoice.lines.reduce((lineSum, line) => lineSum + invoiceLineVat(line), 0), 0)
+  );
+  const turnover = traded.income;
+  const profitBeforeTax = money(turnover - traded.expenses);
+  const chargeableIncome = profitBeforeTax > 0 ? profitBeforeTax : 0;
+  const incomeTax = money(chargeableIncome * MRA_COMPANY_TAX_RATE);
+  const ccrLevy = turnover > MRA_CCR_TURNOVER ? money(chargeableIncome * MRA_CCR_RATE) : 0;
+  return {
+    sales: traded.sales,
+    invoices: traded.invoices,
+    turnover,
+    costOfSales: 0,
+    grossProfit: turnover,
+    expenses: traded.expenses,
+    profitBeforeTax,
+    chargeableIncome,
+    incomeTax,
+    ccrLevy,
+    profitForPeriod: money(profitBeforeTax - incomeTax - ccrLevy),
+    outputVat,
+    csrForNextYear: money(chargeableIncome * MRA_CSR_RATE),
+  };
 }

@@ -21,11 +21,14 @@ export interface RestaurantTable {
   updatedAt: string;
 }
 
+export type SoldBy = "piece" | "weight";
+
 export interface Product {
   id: string;
   name: string;
   sellingPrice: number;
   buyingPrice: number;
+  soldBy: SoldBy;
   barcode: string;
   image: string | null;
   createdAt: string;
@@ -110,6 +113,7 @@ export interface OrderItem {
   id: string;
   menuItemId: string;
   categoryId: string;
+  productId?: string | null;
   name: string;
   quantity: number;
   unitPrice: number;
@@ -163,10 +167,14 @@ export type JournalSource =
 
 export type InvoiceStatus = "draft" | "issued" | "partial" | "paid" | "void";
 
+/** A till sale and a customer invoice share one MRA number series. */
+export type InvoiceSource = "sale" | "invoice";
+
 export interface InvoiceLine {
   id: string;
   description: string;
   menuItemId: string | null;
+  productId: string | null;
   quantity: number;
   unitPrice: number;
   vatRate: number;
@@ -184,6 +192,7 @@ export interface InvoicePayment {
 export interface Invoice {
   id: string;
   number: string;
+  source: InvoiceSource;
   customerId: string | null;
   customerName: string;
   customerPhone: string;

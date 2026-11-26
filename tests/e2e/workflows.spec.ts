@@ -96,31 +96,34 @@ test("filters units from the search box", async ({ page }) => {
 test("finds a seed order and hides it when the search misses", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Orders", exact: true }).click();
+  await page.getByRole("link", { name: "Sales", exact: true }).click();
   await expect(page.getByRole("row", { name: /ORD-1001/ })).toBeVisible();
-  await page.getByPlaceholder("Search orders...").fill("ORD-1001");
+  await page.getByPlaceholder("Search sales...").fill("ORD-1001");
   await expect(page.getByRole("row", { name: /ORD-1001/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /ORD-1002/ })).toHaveCount(0);
-  await page.getByPlaceholder("Search orders...").fill("no-such-order");
-  await expect(page.getByText("No orders found")).toBeVisible();
+  await page.getByPlaceholder("Search sales...").fill("no-such-order");
+  await expect(page.getByText("No sales found")).toBeVisible();
 });
 
 test("creates an order for a table and a dish", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Orders", exact: true }).click();
-  await page.getByRole("button", { name: "Add order" }).click();
+  await page.getByRole("link", { name: "Products", exact: true }).click();
+  await page.getByRole("button", { name: "Add product" }).click();
+  const productDialog = page.getByRole("dialog");
+  await productDialog.getByPlaceholder("Still water 500ml").fill("QA Chicken");
+  await productDialog.locator('input[type="number"]').nth(0).fill("180");
+  await productDialog.locator('input[type="number"]').nth(1).fill("90");
+  await productDialog.getByRole("button", { name: "Create product" }).click();
+  await expect(page.getByRole("row", { name: /QA Chicken/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Sales", exact: true }).click();
+  await page.getByRole("button", { name: "Add sale" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("Select zone").click();
-  await page.getByRole("option", { name: "Indoor Dining" }).click();
-  await dialog.getByText("Select table").click();
-  await page.getByRole("option", { name: /Table 01/ }).click();
-  await dialog.getByText("Menu item", { exact: true }).click();
-  await page.getByRole("option", { name: /Chicken Burger/ }).click();
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(dialog.getByText("Chicken Burger").first()).toBeVisible();
-  await dialog.getByRole("button", { name: "Create order" }).click();
-  await expect(page.getByRole("row", { name: /Table 01/ }).first()).toBeVisible();
+  await dialog.getByText("Select a product").click();
+  await page.getByRole("option", { name: /QA Chicken/ }).click();
+  await dialog.getByRole("button", { name: "Create sale" }).click();
+  await expect(page.getByRole("row", { name: /QA Chicken/ }).first()).toBeVisible();
 });
 
 test("runs a balance check against the orders and the storeroom", async ({ page }) => {
@@ -152,7 +155,7 @@ test("records a supplier purchase", async ({ page }) => {
 test("records an operating expense", async ({ page }) => {
   await login(page);
   await openSection(page, "Accounting");
-  await page.getByRole("link", { name: "Expenses", exact: true }).click();
+  await page.getByRole("link", { name: "Expense and report", exact: true }).click();
   await page.getByRole("button", { name: "Record expense" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByPlaceholder("CEB").fill("QA Power");
@@ -238,20 +241,18 @@ test("shows this year's sales, expenses and profit", async ({ page }) => {
   await page.getByRole("link", { name: "Sales report", exact: true }).click();
   await expect(page.getByText("No sales in this period")).toHaveCount(0);
   await expect(page.getByText("Sales mix")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Generate PDF" })).toBeVisible();
-  await page.getByRole("button", { name: "Generate PDF" }).click();
-  await expect(page.getByText("PDF export is not connected yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export PDF" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export Excel" })).toBeVisible();
 
-  await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Expense report", exact: true }).click();
+  await page.goto("/dashboard/reports/expenses");
   await expect(page.getByText("Total spend")).toBeVisible();
   await expect(page.getByText("Operating expenses").first()).toBeVisible();
   await expect(page.getByText("Rs 4,200.00").first()).toBeVisible();
 
   await page.goto("/dashboard");
   await page.getByRole("link", { name: "P&L", exact: true }).click();
-  await expect(page.getByText("Gross profit").first()).toBeVisible();
-  await expect(page.getByText("What is left").first()).toBeVisible();
+  await expect(page.getByText("Income").first()).toBeVisible();
+  await expect(page.getByText("Profit / (loss)").first()).toBeVisible();
   await expect(page.getByText("B42 Bistro").first()).toBeVisible();
 });
 
@@ -377,7 +378,7 @@ test("keeps staff off the books and the administrator off the staff page", async
   await login(page);
   await page.goto("/dashboard/me");
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "Hello, Alex" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to Lokal 360" })).toBeVisible();
 });
 
 test("switches the books into Mauritian Kreol", async ({ page }) => {
@@ -415,7 +416,7 @@ test("finds a tracked ingredient in inventory", async ({ page }) => {
 
 test("shows the module cards on the owner dashboard", async ({ page }) => {
   await login(page);
-  await expect(page.getByRole("heading", { name: "Hello, Alex" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to Lokal 360" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Operations" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Accounting" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Payroll" })).toHaveCount(0);

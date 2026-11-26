@@ -37,7 +37,7 @@ async function expectPage(page: Page, link: string, href: string, heading: strin
 
 test("shows the module cards on the dashboard", async ({ page }) => {
   await login(page);
-  await expect(page.getByRole("heading", { name: "Hello, Alex" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to Lokal 360" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Operations" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Accounting" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Payroll" })).toHaveCount(0);
@@ -48,14 +48,14 @@ test("opens every back-office page from the home cards", async ({ page }) => {
 
   await openSection(page, "Restaurant Management");
   await expectPage(page, "Units", "/dashboard/units", "Units of measurement");
-  await expectPage(page, "Orders", "/dashboard/orders", "Orders");
+  await expectPage(page, "Sales", "/dashboard/sales", "Sales");
   await expectPage(page, "Balance Inventory", "/dashboard/balance-inventory", "Balance inventory");
 
   await openSection(page, "Accounting");
   await expectPage(page, "Invoicing", "/dashboard/invoices", "Invoicing");
   await expectPage(page, "Suppliers", "/dashboard/suppliers", "Suppliers");
   await expectPage(page, "Purchases", "/dashboard/purchases", "Purchases");
-  await expectPage(page, "Expenses", "/dashboard/expenses", "Expenses");
+  await expectPage(page, "Expense and report", "/dashboard/expenses", "Expense and report");
   await expectPage(page, "Assets", "/dashboard/assets", "Assets");
   await expectPage(page, "Chart of Accounts", "/dashboard/chart-of-accounts", "Chart of Accounts");
   await expectPage(page, "Journal Book", "/dashboard/journal", "Journal Book");
@@ -93,7 +93,7 @@ test("keeps AI Analytics locked", async ({ page }) => {
 
   await page.goto("/dashboard/ai-analytics");
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "Hello, Alex" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to Lokal 360" })).toBeVisible();
 });
 
 test("shows names, not ids, in edit dropdowns", async ({ page }) => {

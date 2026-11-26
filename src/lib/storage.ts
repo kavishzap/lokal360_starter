@@ -115,7 +115,10 @@ function migrate(parsed: Partial<AppData> & { ingredients?: LegacyIngredient[] }
     tables: parsed.tables ?? [],
     categories: parsed.categories ?? [],
     menuItems: parsed.menuItems ?? [],
-    products: parsed.products ?? [],
+    products: (parsed.products ?? []).map((product) => ({
+      ...product,
+      soldBy: product.soldBy === "weight" ? "weight" : "piece",
+    })),
     inventory: parsed.inventory ?? [],
     transactions: parsed.transactions ?? [],
     customers: parsed.customers ?? [],

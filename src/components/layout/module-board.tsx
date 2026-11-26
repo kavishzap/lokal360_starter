@@ -14,12 +14,10 @@ const FOLDERS = [
   "bg-[#4CC3D9]",
   "bg-[#F27AA6]",
   "bg-[#7BC67E]",
+  "bg-[#C45C26]",
 ];
 
-const COLS: Record<string, string> = {
-  restaurant: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
-  accounting: "grid-cols-2 md:grid-cols-3 lg:grid-cols-5",
-};
+const FOLDER_GRID = "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4";
 
 function FolderTile({
   child,
@@ -63,6 +61,7 @@ export function ModuleBoard() {
   const { t } = useTranslate();
   const sections = NAV_SECTIONS.filter((section) => section.children?.length && section.id !== "payroll");
   const settings = NAV_SECTIONS.find((section) => section.id === "settings");
+  let colorIndex = 0;
 
   return (
     <div>
@@ -126,19 +125,18 @@ export function ModuleBoard() {
               <section.icon className="size-4 text-slate-400" />
               <h2 className="text-base font-semibold text-slate-800">{t(section.label)}</h2>
             </div>
-            <div className={`folder-row grid gap-3 pt-2 ${COLS[section.id] ?? "grid-cols-2 sm:grid-cols-3"}`}>
-              {section.children?.map((child, index) => (
-                <FolderTile
-                  key={child.href}
-                  child={child}
-                  color={FOLDERS[index % FOLDERS.length]}
-                  label={t(child.label)}
-                />
-              ))}
+            <div className={`folder-row grid gap-3 pt-2 ${FOLDER_GRID}`}>
+              {section.children?.map((child) => {
+                const color = FOLDERS[colorIndex % FOLDERS.length];
+                colorIndex += 1;
+                return (
+                  <FolderTile key={child.href} child={child} color={color} label={t(child.label)} />
+                );
+              })}
               {section.id === "restaurant" && settings?.href ? (
                 <FolderTile
                   child={{ href: settings.href, label: settings.label, icon: settings.icon }}
-                  color={FOLDERS[(section.children?.length ?? 0) % FOLDERS.length]}
+                  color={FOLDERS[colorIndex++ % FOLDERS.length]}
                   label={t(settings.label)}
                 />
               ) : null}

@@ -64,8 +64,20 @@ export default function ProductsPage() {
           <span className="text-slate-400">—</span>
         ),
     },
-    { header: "Selling price", cell: (product) => formatMUR(product.sellingPrice) },
-    { header: "Buying price", cell: (product) => formatMUR(product.buyingPrice) },
+    {
+      header: "Sold by",
+      cell: (product) => t(product.soldBy === "weight" ? "Per kg" : "Per piece"),
+    },
+    {
+      header: "Selling price",
+      cell: (product) =>
+        product.soldBy === "weight" ? `${formatMUR(product.sellingPrice)} / kg` : formatMUR(product.sellingPrice),
+    },
+    {
+      header: "Buying price",
+      cell: (product) =>
+        product.soldBy === "weight" ? `${formatMUR(product.buyingPrice)} / kg` : formatMUR(product.buyingPrice),
+    },
     {
       header: t("Margin profit"),
       cell: (product) => formatProfitMargin(product.sellingPrice, product.buyingPrice),

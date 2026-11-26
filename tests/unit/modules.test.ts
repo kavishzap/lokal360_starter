@@ -798,11 +798,17 @@ describe("defects against the module rules", () => {
     expect(() => useAppStore.getState().addStock(mustId(record), 1, "Count", "not-a-date")).not.toThrow();
   });
 
-  it("issues an invoice, takes a part payment, and voids the posting", () => {
+  it("issues an invoice, takes a part payment, and voids the posting", async () => {
     const seeded = createSeedData();
     useAppStore.setState({ ...seeded, invoices: [], hydrated: true });
-    const draft = useAppStore.getState().saveInvoice({
-      customerId: null,
+    const product = useAppStore.getState().createProduct({
+      name: "Private dinner",
+      sellingPrice: 1000,
+      buyingPrice: 0,
+      barcode: "1000000000001",
+      image: null,
+    });
+    const draft = await useAppStore.getState().saveInvoice({
       customerName: "Harbour Events",
       customerPhone: "",
       billTo: "Grand Baie",
@@ -810,11 +816,12 @@ describe("defects against the module rules", () => {
       dueDate: "2026-11-15",
       notes: "",
       issue: false,
-      lines: [{ description: "Private dinner", menuItemId: null, quantity: 2, unitPrice: 1000, vatRate: 15 }],
+      lines: [{ productId: mustId(product), quantity: 2, unitPrice: 1000, vatRate: 15 }],
     });
     const id = mustId(draft);
     expect(useAppStore.getState().invoices.find((row) => row.id === id)?.status).toBe("draft");
-    expect(useAppStore.getState().issueInvoice(id).ok).toBe(true);
+    expect((await useAppStore.getState().issueInvoice(id)).ok).toBe(true);
+    expect(useAppStore.getState().invoices.find((row) => row.id === id)?.number).toBe("INV-1");
     const issued = useAppStore.getState().invoices.find((row) => row.id === id);
     expect(issued?.status).toBe("issued");
     expect(issued?.journalEntryId).toBeTruthy();

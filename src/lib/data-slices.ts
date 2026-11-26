@@ -44,15 +44,15 @@ function routeSlices(pathname: string): DataSlice[] {
   if (under(pathname, "/dashboard/products")) return ["company", "products"];
   if (under(pathname, "/dashboard/data-import")) return ["company", "products"];
   if (under(pathname, "/dashboard/customers")) return ["company", "customers", "orders"];
-  if (under(pathname, "/dashboard/orders")) {
-    return ["company", "orders", "customers", "tables", "zones", "categories", "menu"];
+  if (under(pathname, "/dashboard/sales") || under(pathname, "/dashboard/orders")) {
+    return ["company", "orders", "customers", "products", "invoices", "accounts", "journals"];
   }
   if (under(pathname, "/dashboard/inventory")) return ["company", "inventory", "movements", "ingredients", "units"];
   if (under(pathname, "/dashboard/balance-inventory")) {
     return ["company", "orders", "menu", "ingredients", "inventory", "movements", "units"];
   }
   if (under(pathname, "/dashboard/invoices")) {
-    return ["company", "invoices", "customers", "menu", "accounts", "journals"];
+    return ["company", "invoices", "products", "accounts", "journals"];
   }
   if (under(pathname, "/dashboard/suppliers")) return ["company", "suppliers", "purchases"];
   if (under(pathname, "/dashboard/purchases")) {
@@ -65,8 +65,8 @@ function routeSlices(pathname: string): DataSlice[] {
   if (under(pathname, "/dashboard/ledger")) return ["company", "journals", "accounts"];
   if (under(pathname, "/dashboard/cashbook")) return ["company", "journals", "accounts"];
   if (under(pathname, "/dashboard/reports/expenses")) return ["company", "expenses", "accounts"];
-  if (under(pathname, "/dashboard/reports/sales")) return ["company", "orders", "tables", "zones", "categories"];
-  if (under(pathname, "/dashboard/reports/pnl")) return ["company", "orders", "invoices", "journals", "accounts"];
+  if (under(pathname, "/dashboard/reports/sales")) return ["company", "orders", "invoices", "products"];
+  if (under(pathname, "/dashboard/reports/pnl")) return ["company", "orders", "invoices", "expenses"];
   if (under(pathname, "/dashboard/payroll/employees")) return ["company", "employees"];
   if (under(pathname, "/dashboard/payroll/leave")) return ["company", "employees", "leave", "policy"];
   if (under(pathname, "/dashboard/payroll/attendance")) return ["company", "employees", "attendance", "holidays"];
@@ -92,7 +92,7 @@ function routeSlices(pathname: string): DataSlice[] {
   if (under(pathname, "/dashboard/me")) {
     return ["company", "policy", "holidays", "employees", "leave", "attendance", "payslips"];
   }
-  if (pathname === "/dashboard") return ["company"];
+  if (pathname === "/dashboard") return ["company", "orders", "invoices", "expenses"];
   return ["company"];
 }
 

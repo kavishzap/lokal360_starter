@@ -624,6 +624,7 @@ async function fetchSlice(slice: DataSlice): Promise<Partial<AppData>> {
           id: text(row.id),
           description: text(row.description),
           menuItemId: text(row.menu_item_id) || null,
+          productId: text(row.product_id) || null,
           quantity: num(row.quantity),
           unitPrice: num(row.unit_price),
           vatRate: num(row.vat_rate),
@@ -649,6 +650,7 @@ async function fetchSlice(slice: DataSlice): Promise<Partial<AppData>> {
         invoices: invoiceRows.map((row) => ({
           id: text(row.id),
           number: text(row.number),
+          source: row.source === "sale" ? "sale" : "invoice",
           customerId: text(row.customer_id) || null,
           customerName: text(row.customer_name),
           customerPhone: text(row.customer_phone),
@@ -703,6 +705,7 @@ async function fetchSlice(slice: DataSlice): Promise<Partial<AppData>> {
           name: text(row.name),
           sellingPrice: num(row.selling_price),
           buyingPrice: num(row.buying_price),
+          soldBy: row.sold_by === "weight" ? "weight" : "piece",
           barcode: text(row.barcode),
           image: text(row.image) || null,
           createdAt: text(row.created_at),
@@ -914,6 +917,7 @@ async function saveAll(data: AppData) {
       name: row.name,
       selling_price: row.sellingPrice,
       buying_price: row.buyingPrice,
+      sold_by: row.soldBy === "weight" ? "weight" : "piece",
       barcode: row.barcode.trim() || null,
       image: row.image,
       created_at: row.createdAt,
@@ -1013,8 +1017,8 @@ async function saveAll(data: AppData) {
     data.orders.map((row) => ({
       id: row.id,
       order_number: row.orderNumber,
-      table_id: row.tableId,
-      zone_id: row.zoneId,
+      table_id: row.tableId || null,
+      zone_id: row.zoneId || null,
       customer_id: row.customerId,
       customer_name: row.customerName ?? "",
       customer_phone: row.customerPhone ?? "",
@@ -1161,8 +1165,8 @@ async function saveAll(data: AppData) {
       order.items.map((line) => ({
         id: line.id,
         order_id: order.id,
-        menu_item_id: line.menuItemId,
-        category_id: line.categoryId,
+        menu_item_id: line.menuItemId || null,
+        category_id: line.categoryId || null,
         name: line.name,
         quantity: line.quantity,
         unit_price: line.unitPrice,
@@ -1200,7 +1204,8 @@ async function saveAll(data: AppData) {
     "invoices",
     data.invoices.map((row) => ({
       id: row.id,
-      number: row.number,
+      number: row.number.trim() || null,
+      source: row.source === "sale" ? "sale" : "invoice",
       customer_id: row.customerId,
       customer_name: row.customerName,
       customer_phone: row.customerPhone,
@@ -1331,8 +1336,15 @@ async function saveAll(data: AppData) {
   await retain("journal_lines", data.journalEntries.flatMap((entry) => entry.lines.map((line) => line.id)));
   await retain("purchase_lines", data.purchases.flatMap((purchase) => purchase.lines.map((line) => line.id)));
   await retain("expense_lines", data.expenses.flatMap((expense) => expense.lines.map((line) => line.id)));
-  await retain("invoice_lines", data.invoices.flatMap((invoice) => invoice.lines.map((line) => line.id)));
-  await retain("invoice_payments", data.invoices.flatMap((invoice) => invoice.payments.map((payment) => payment.id)));
+  const keptInvoices = activeDirty?.has("invoices") ? await protectRemoteSales(data) : null;
+  await retain(
+    "invoice_lines",
+    keptInvoices?.lineIds ?? data.invoices.flatMap((invoice) => invoice.lines.map((line) => line.id))
+  );
+  await retain(
+    "invoice_payments",
+    keptInvoices?.paymentIds ?? data.invoices.flatMap((invoice) => invoice.payments.map((payment) => payment.id))
+  );
   await retain("inventory_transactions", data.transactions.map((row) => row.id));
   await retain("leave_requests", data.leaveRequests.map((row) => row.id));
   await retain("attendance_records", data.attendance.map((row) => row.id));
@@ -1343,7 +1355,7 @@ async function saveAll(data: AppData) {
   await retain("purchases", data.purchases.map((row) => row.id));
   await retain("suppliers", data.suppliers.map((row) => row.id));
   await retain("expenses", data.expenses.map((row) => row.id));
-  await retain("invoices", data.invoices.map((row) => row.id));
+  await retain("invoices", keptInvoices?.invoiceIds ?? data.invoices.map((row) => row.id));
   await retain("fixed_assets", data.assets.map((row) => row.id));
   await retain("journal_entries", data.journalEntries.map((row) => row.id));
   await retain("inventory_items", data.inventory.map((row) => row.id));
@@ -1357,6 +1369,31 @@ async function saveAll(data: AppData) {
   await retain("measurement_units", data.units.map((row) => row.id));
   await retain("zones", data.zones.map((row) => row.id));
   await retain("accounts", data.accounts.map((row) => row.id));
+}
+
+async function protectRemoteSales(data: AppData) {
+  const local = new Set((data.invoices ?? []).map((row) => row.id));
+  const [invoiceRows, lineRows, paymentRows] = await Promise.all([
+    rows("invoices"),
+    rows("invoice_lines"),
+    rows("invoice_payments"),
+  ]);
+  const remoteSaleIds = new Set(
+    invoiceRows
+      .filter((row) => text(row.source) === "sale" && !local.has(text(row.id)))
+      .map((row) => text(row.id))
+  );
+  return {
+    invoiceIds: [...local, ...remoteSaleIds],
+    lineIds: [
+      ...(data.invoices ?? []).flatMap((invoice) => invoice.lines.map((line) => line.id)),
+      ...lineRows.filter((row) => remoteSaleIds.has(text(row.invoice_id))).map((row) => text(row.id)),
+    ],
+    paymentIds: [
+      ...(data.invoices ?? []).flatMap((invoice) => invoice.payments.map((payment) => payment.id)),
+      ...paymentRows.filter((row) => remoteSaleIds.has(text(row.invoice_id))).map((row) => text(row.id)),
+    ],
+  };
 }
 
 async function retainRecipes(data: AppData) {

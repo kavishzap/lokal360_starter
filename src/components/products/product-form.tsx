@@ -9,6 +9,13 @@ import { Field, FormModal } from "@/components/shared/form-modal";
 import { ImageUpload } from "@/components/shared/image-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useTranslate } from "@/i18n/use-translate";
 import { formatProfitMargin, nextBarcode } from "@/lib/products";
@@ -17,6 +24,7 @@ import type { Product } from "@/types";
 
 const schema = z.object({
   name: z.string().min(1, "Product name is required"),
+  soldBy: z.enum(["piece", "weight"]),
   sellingPrice: z.number().min(0, "Selling price cannot be negative"),
   buyingPrice: z.number().min(0, "Buying price cannot be negative"),
   image: z.string().nullable(),
@@ -42,6 +50,7 @@ export function ProductForm({
     resolver: zodResolver(schema),
     defaultValues: {
       name: "",
+      soldBy: "piece",
       sellingPrice: 0,
       buyingPrice: 0,
       image: null,
@@ -55,6 +64,7 @@ export function ProductForm({
       setBarcode(product.barcode);
       form.reset({
         name: product.name,
+        soldBy: product.soldBy === "weight" ? "weight" : "piece",
         sellingPrice: product.sellingPrice,
         buyingPrice: product.buyingPrice,
         image: product.image,
@@ -65,6 +75,7 @@ export function ProductForm({
     setBarcode("");
     form.reset({
       name: "",
+      soldBy: "piece",
       sellingPrice: 0,
       buyingPrice: 0,
       image: null,
@@ -73,6 +84,8 @@ export function ProductForm({
 
   const sellingPrice = form.watch("sellingPrice");
   const buyingPrice = form.watch("buyingPrice");
+  const soldBy = form.watch("soldBy");
+  const byWeight = soldBy === "weight";
 
   const generateBarcode = () => {
     const taken = useAppStore
@@ -90,6 +103,7 @@ export function ProductForm({
     }
     const payload = {
       name: values.name,
+      soldBy: values.soldBy,
       sellingPrice: values.sellingPrice,
       buyingPrice: values.buyingPrice,
       barcode: code,
@@ -115,11 +129,37 @@ export function ProductForm({
         <Field label="Product name" error={form.formState.errors.name?.message}>
           <Input {...form.register("name")} placeholder="Still water 500ml" />
         </Field>
+        <Field label="Sold by">
+          <Controller
+            control={form.control}
+            name="soldBy"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger className="h-9 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="piece">{t("Piece")}</SelectItem>
+                  <SelectItem value="weight">{t("Weight")}</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          />
+          <p className="text-xs text-slate-500">
+            {t(byWeight ? "The selling and buying prices are for 1 kg." : "The selling and buying prices are for one piece.")}
+          </p>
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Selling price (MUR)" error={form.formState.errors.sellingPrice?.message}>
+          <Field
+            label={byWeight ? "Selling price per kg (MUR)" : "Selling price (MUR)"}
+            error={form.formState.errors.sellingPrice?.message}
+          >
             <Input type="number" min={0} step="0.01" {...form.register("sellingPrice", { valueAsNumber: true })} />
           </Field>
-          <Field label="Buying price (MUR)" error={form.formState.errors.buyingPrice?.message}>
+          <Field
+            label={byWeight ? "Buying price per kg (MUR)" : "Buying price (MUR)"}
+            error={form.formState.errors.buyingPrice?.message}
+          >
             <Input type="number" min={0} step="0.01" {...form.register("buyingPrice", { valueAsNumber: true })} />
           </Field>
         </div>

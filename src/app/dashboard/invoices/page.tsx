@@ -30,6 +30,7 @@ import {
 import { useCreateRequest } from "@/hooks/use-create-request";
 import { useTranslate } from "@/i18n/use-translate";
 import { invoiceTotals } from "@/lib/accounting";
+import { downloadInvoicePdf } from "@/lib/invoice-pdf";
 import { formatDate, formatMUR } from "@/lib/format";
 import { useAppStore } from "@/store/app-store";
 import type { Invoice, InvoiceStatus } from "@/types";
@@ -53,6 +54,8 @@ const STATUS_CLASS: Record<InvoiceStatus, string> = {
 export default function InvoicesPage() {
   const { t } = useTranslate();
   const invoices = useAppStore((state) => state.invoices);
+  const company = useAppStore((state) => state.company);
+  const products = useAppStore((state) => state.products);
   const issueInvoice = useAppStore((state) => state.issueInvoice);
   const voidInvoice = useAppStore((state) => state.voidInvoice);
   const deleteInvoice = useAppStore((state) => state.deleteInvoice);
@@ -66,8 +69,13 @@ export default function InvoicesPage() {
 
   useCreateRequest("invoice", () => router.push("/dashboard/invoices/new"));
 
+  const customerInvoices = useMemo(
+    () => (invoices ?? []).filter((invoice) => invoice.source !== "sale"),
+    [invoices]
+  );
+
   const filtered = useMemo(() => {
-    return [...invoices]
+    return [...customerInvoices]
       .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number))
       .filter((invoice) => {
         const haystack = `${invoice.number} ${invoice.customerName} ${invoice.customerPhone}`.toLowerCase();
@@ -75,11 +83,11 @@ export default function InvoicesPage() {
         const matchesStatus = status === "all" || status == null || invoice.status === status;
         return matchesQuery && matchesStatus;
       });
-  }, [invoices, query, status]);
+  }, [customerInvoices, query, status]);
 
-  const openInvoices = invoices.filter((invoice) => invoice.status === "issued" || invoice.status === "partial");
+  const openInvoices = customerInvoices.filter((invoice) => invoice.status === "issued" || invoice.status === "partial");
   const outstanding = openInvoices.reduce((sum, invoice) => sum + invoiceTotals(invoice).balance, 0);
-  const collected = invoices
+  const collected = customerInvoices
     .filter((invoice) => invoice.status !== "void")
     .reduce((sum, invoice) => sum + invoiceTotals(invoice).paid, 0);
 
@@ -96,7 +104,7 @@ export default function InvoicesPage() {
       header: "Invoice",
       cell: (invoice) => (
         <div>
-          <p className="font-medium">{invoice.number}</p>
+          <p className="font-medium">{invoice.number || t("Draft")}</p>
           <p className="text-xs text-slate-500">{formatDate(invoice.date)}</p>
         </div>
       ),
@@ -141,6 +149,9 @@ export default function InvoicesPage() {
           />
           <DropdownMenuContent align="end" className="min-w-44">
             <DropdownMenuItem onClick={() => setViewing(invoice)}>{t("View")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void downloadInvoicePdf(company, invoice, products)}>
+              {t("Download PDF")}
+            </DropdownMenuItem>
             {invoice.status === "draft" ? (
               <DropdownMenuItem onClick={() => router.push(`/dashboard/invoices/${invoice.id}`)}>
                 {t("Edit")}
@@ -148,7 +159,9 @@ export default function InvoicesPage() {
             ) : null}
             {invoice.status === "draft" ? (
               <DropdownMenuItem
-                onClick={() => run(issueInvoice(invoice.id), t("Issue invoice"))}
+                onClick={() => {
+                  void issueInvoice(invoice.id).then((result) => run(result, t("Issue invoice")));
+                }}
               >
                 {t("Issue")}
               </DropdownMenuItem>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Receipt, Trash2 } from "lucide-react";
+import { FileSpreadsheet, FileText, Receipt, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ExpenseForm } from "@/components/accounting/expense-form";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -19,14 +19,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCreateRequest } from "@/hooks/use-create-request";
+import { useTranslate } from "@/i18n/use-translate";
 import { expenseTotal, PAYMENT_LABEL } from "@/lib/accounting";
+import { downloadExpenseExcel, downloadExpensePdf } from "@/lib/expense-export";
 import { formatDate, formatMUR } from "@/lib/format";
 import { useAppStore } from "@/store/app-store";
 import type { Expense } from "@/types";
 
 export default function ExpensesPage() {
+  const { t } = useTranslate();
   const expenses = useAppStore((state) => state.expenses);
-  const accounts = useAppStore((state) => state.accounts);
+  const company = useAppStore((state) => state.company);
   const deleteExpense = useAppStore((state) => state.deleteExpense);
   const [query, setQuery] = useState("");
   const [payment, setPayment] = useState<string | null>("all");
@@ -52,6 +55,15 @@ export default function ExpensesPage() {
 
   const total = expenses.reduce((sum, expense) => sum + expenseTotal(expense), 0);
 
+  async function exportRegister(kind: "pdf" | "excel") {
+    if (!expenses.length) {
+      toast.error(t("No expenses to export."));
+      return;
+    }
+    if (kind === "pdf") await downloadExpensePdf(company, expenses);
+    else await downloadExpenseExcel(company, expenses);
+  }
+
   const columns: DataTableColumn<Expense>[] = [
     {
       header: "Expense",
@@ -64,16 +76,6 @@ export default function ExpensesPage() {
     },
     { header: "Payee", cell: (expense) => expense.payee },
     { header: "Date", cell: (expense) => formatDate(expense.date) },
-    {
-      header: "Account",
-      cell: (expense) =>
-        expense.lines
-          .map((line) => {
-            const account = accounts.find((row) => row.id === line.accountId);
-            return account ? `${account.code} ${account.name}` : line.description;
-          })
-          .join(", "),
-    },
     { header: "Paid with", cell: (expense) => PAYMENT_LABEL[expense.payment] },
     {
       header: "Amount",
@@ -93,11 +95,20 @@ export default function ExpensesPage() {
   return (
     <div>
       <PageHeader
-        title="Expenses"
+        title="Expense and report"
         description="Record operating costs. They post to the journal as a debit to the expense account and a credit to cash, bank or payables."
         actionLabel="Record expense"
         onAction={() => setOpen(true)}
-      />
+      >
+        <Button variant="outline" className="h-9 px-3" onClick={() => void exportRegister("pdf")}>
+          <FileText />
+          {t("Export PDF")}
+        </Button>
+        <Button variant="outline" className="h-9 px-3" onClick={() => void exportRegister("excel")}>
+          <FileSpreadsheet />
+          {t("Export Excel")}
+        </Button>
+      </PageHeader>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
         <StatCard title="Expense bills" value={expenses.length} icon={Receipt} />

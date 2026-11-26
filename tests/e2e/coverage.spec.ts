@@ -13,7 +13,7 @@ const GUEST_PATHS = [
   "/dashboard/ingredients",
   "/dashboard/menu-items",
   "/dashboard/customers",
-  "/dashboard/orders",
+  "/dashboard/sales",
   "/dashboard/inventory",
   "/dashboard/balance-inventory",
   "/dashboard/invoices",
@@ -183,7 +183,7 @@ test("shows an empty state when a menu search misses", async ({ page }) => {
 test("filters orders down to served tickets", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Orders", exact: true }).click();
+  await page.getByRole("link", { name: "Sales", exact: true }).click();
   await page.getByText("All statuses", { exact: true }).click();
   await page.getByRole("option", { name: "Served", exact: true }).click();
   await expect(page.getByRole("row", { name: /ORD-1003/ })).toBeVisible();
@@ -250,19 +250,23 @@ test("refuses to delete an ingredient used in a recipe", async ({ page }) => {
 test("creates one customer from an order phone number", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Orders", exact: true }).click();
-  await page.getByRole("button", { name: "Add order" }).click();
+  await page.getByRole("link", { name: "Products", exact: true }).click();
+  await page.getByRole("button", { name: "Add product" }).click();
+  const productDialog = page.getByRole("dialog");
+  await productDialog.getByPlaceholder("Still water 500ml").fill("QA Chicken");
+  await productDialog.locator('input[type="number"]').nth(0).fill("180");
+  await productDialog.locator('input[type="number"]').nth(1).fill("90");
+  await productDialog.getByRole("button", { name: "Create product" }).click();
+  await expect(page.getByRole("row", { name: /QA Chicken/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Sales", exact: true }).click();
+  await page.getByRole("button", { name: "Add sale" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("Select zone").click();
-  await page.getByRole("option", { name: "Indoor Dining" }).click();
-  await dialog.getByText("Select table").click();
-  await page.getByRole("option", { name: /Table 02/ }).click();
+  await dialog.getByText("Select a product").click();
+  await page.getByRole("option", { name: /QA Chicken/ }).click();
   await dialog.getByPlaceholder("Asha Boolaky").fill("QA Guest");
   await dialog.getByPlaceholder("5712 3456").fill("5711 9901");
-  await dialog.getByText("Menu item", { exact: true }).click();
-  await page.getByRole("option", { name: /Chicken Burger/ }).click();
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await dialog.getByRole("button", { name: "Create order" }).click();
+  await dialog.getByRole("button", { name: "Create sale" }).click();
   await expect(page.getByRole("row", { name: /QA Guest/ })).toBeVisible();
 
   await page.goto("/dashboard");
@@ -272,18 +276,13 @@ test("creates one customer from an order phone number", async ({ page }) => {
   await expect(page.getByRole("row", { name: /57119901/ })).toHaveCount(1);
 
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Orders", exact: true }).click();
-  await page.getByRole("button", { name: "Add order" }).click();
-  await dialog.getByText("Select zone").click();
-  await page.getByRole("option", { name: "Indoor Dining" }).click();
-  await dialog.getByText("Select table").click();
-  await page.getByRole("option", { name: /Table 03/ }).click();
+  await page.getByRole("link", { name: "Sales", exact: true }).click();
+  await page.getByRole("button", { name: "Add sale" }).click();
+  await dialog.getByText("Select a product").click();
+  await page.getByRole("option", { name: /QA Chicken/ }).click();
   await dialog.getByPlaceholder("Asha Boolaky").fill("QA Guest Again");
   await dialog.getByPlaceholder("5712 3456").fill("57119901");
-  await dialog.getByText("Menu item", { exact: true }).click();
-  await page.getByRole("option", { name: /Chicken Burger/ }).click();
-  await dialog.getByRole("button", { name: "Add", exact: true }).click();
-  await dialog.getByRole("button", { name: "Create order" }).click();
+  await dialog.getByRole("button", { name: "Create sale" }).click();
 
   await page.goto("/dashboard");
   await openModule(page, "Customers");
@@ -294,15 +293,11 @@ test("creates one customer from an order phone number", async ({ page }) => {
 test("rejects an order that has no dishes", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Orders", exact: true }).click();
-  await page.getByRole("button", { name: "Add order" }).click();
+  await page.getByRole("link", { name: "Sales", exact: true }).click();
+  await page.getByRole("button", { name: "Add sale" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("Select zone").click();
-  await page.getByRole("option", { name: "Indoor Dining" }).click();
-  await dialog.getByText("Select table").click();
-  await page.getByRole("option", { name: /Table 02/ }).click();
-  await dialog.getByRole("button", { name: "Create order" }).click();
-  await expect(dialog.getByText("Add at least one menu item")).toBeVisible();
+  await dialog.getByRole("button", { name: "Create sale" }).click();
+  await expect(dialog.getByText("Choose a product.")).toBeVisible();
 });
 
 test("rejects a negative selling price", async ({ page }) => {
@@ -341,7 +336,7 @@ test("can search the balance check", async ({ page }) => {
 test("rejects an expense with no payee and an asset with no cost", async ({ page }) => {
   await login(page);
   await openSection(page, "Accounting");
-  await page.getByRole("link", { name: "Expenses", exact: true }).click();
+  await page.getByRole("link", { name: "Expense and report", exact: true }).click();
   await page.getByRole("button", { name: "Record expense" }).click();
   let dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Save expense" }).click();
@@ -366,7 +361,7 @@ test("searches purchases, expenses, assets and the journal", async ({ page }) =>
   await expect(page.getByText("Island Foods").first()).toBeVisible();
 
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Expenses", exact: true }).click();
+  await page.getByRole("link", { name: "Expense and report", exact: true }).click();
   await page.getByPlaceholder("Search expenses...").fill("CEB");
   await expect(page.getByText("CEB").first()).toBeVisible();
 

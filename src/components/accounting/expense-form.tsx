@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { expenseTotal, SYSTEM_ACCOUNT_CODES } from "@/lib/accounting";
+import { expenseTotal } from "@/lib/accounting";
 import { formatMUR } from "@/lib/format";
 import { useAppStore } from "@/store/app-store";
 
@@ -31,7 +31,6 @@ const schema = z.object({
     .array(
       z.object({
         description: z.string().min(1, "Description is required"),
-        accountId: z.string().min(1, "Account is required"),
         amount: z.number().positive("Amount must be greater than zero"),
       })
     )
@@ -59,13 +58,7 @@ function ExpenseFormInner({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const accounts = useAppStore((state) => state.accounts);
   const createExpense = useAppStore((state) => state.createExpense);
-  const expenseAccounts = accounts.filter((account) => account.type === "expense" && account.isActive);
-  const defaultAccountId =
-    expenseAccounts.find((account) => account.code === SYSTEM_ACCOUNT_CODES.expenses)?.id ??
-    expenseAccounts[0]?.id ??
-    "";
 
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -75,7 +68,7 @@ function ExpenseFormInner({
       date: new Date().toISOString().slice(0, 10),
       payment: "bank",
       notes: "",
-      lines: [{ description: "", accountId: defaultAccountId, amount: 0 }],
+      lines: [{ description: "", amount: 0 }],
     },
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
@@ -90,9 +83,9 @@ function ExpenseFormInner({
       date: new Date().toISOString().slice(0, 10),
       payment: "bank",
       notes: "",
-      lines: [{ description: "", accountId: defaultAccountId, amount: 0 }],
+      lines: [{ description: "", amount: 0 }],
     });
-  }, [open, form, defaultAccountId]);
+  }, [open, form]);
 
   const onSubmit = (values: Values) => {
     const result = createExpense({
@@ -154,7 +147,6 @@ function ExpenseFormInner({
             <thead className="bg-slate-50 text-left text-xs tracking-wide text-slate-500 uppercase">
               <tr>
                 <th className="px-3 py-2">Description</th>
-                <th className="px-3 py-2">Account</th>
                 <th className="px-3 py-2">Amount</th>
                 <th className="px-3 py-2" />
               </tr>
@@ -166,26 +158,6 @@ function ExpenseFormInner({
                     <Input
                       {...form.register(`lines.${index}.description`)}
                       placeholder="Electricity"
-                    />
-                  </td>
-                  <td className="px-3 py-2">
-                    <Controller
-                      control={form.control}
-                      name={`lines.${index}.accountId`}
-                      render={({ field: accountField }) => (
-                        <Select value={accountField.value} onValueChange={accountField.onChange}>
-                          <SelectTrigger className="h-8 w-full">
-                            <SelectValue placeholder="Expense account" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {expenseAccounts.map((account) => (
-                              <SelectItem key={account.id} value={account.id}>
-                                {account.code} {account.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
                     />
                   </td>
                   <td className="px-3 py-2">
@@ -213,7 +185,7 @@ function ExpenseFormInner({
             </tbody>
             <tfoot>
               <tr className="border-t bg-slate-50 font-medium">
-                <td className="px-3 py-2" colSpan={2}>
+                <td className="px-3 py-2">
                   Total
                 </td>
                 <td className="px-3 py-2">{formatMUR(total)}</td>
@@ -230,7 +202,7 @@ function ExpenseFormInner({
             type="button"
             variant="outline"
             onClick={() =>
-              append({ description: "", accountId: defaultAccountId, amount: 0 })
+              append({ description: "", amount: 0 })
             }
           >
             <Plus /> Add line
