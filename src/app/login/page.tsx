@@ -7,6 +7,7 @@ import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "rea
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { LanguageSwitch } from "@/components/layout/language-switch";
+import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -74,7 +75,7 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen lg:h-screen lg:grid-cols-2 lg:overflow-hidden">
       <div
-        className="login-stage relative hidden overflow-y-auto bg-[#0F172A] text-white lg:flex"
+        className="login-stage keep-contrast relative hidden overflow-y-auto bg-[#0F172A] text-white lg:flex"
         onPointerMove={trackPointer}
         onPointerLeave={resetPointer}
       >
@@ -104,8 +105,8 @@ export default function LoginPage() {
             .login-shift { transform: none; transition: none; }
           }
           .login-dots {
-            background-color: #f8fafc;
-            background-image: radial-gradient(rgba(15, 23, 42, 0.18) 1.15px, transparent 1.15px);
+            background-color: var(--stage);
+            background-image: radial-gradient(var(--stage-dot) 1.15px, transparent 1.15px);
             background-size: 22px 22px;
           }
         `}</style>
@@ -158,7 +159,10 @@ export default function LoginPage() {
           />
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-2xl font-semibold tracking-tight">{t("Sign in")}</h2>
-            <LanguageSwitch />
+            <div className="flex items-center gap-2">
+              <ThemeSwitch />
+              <LanguageSwitch />
+            </div>
           </div>
           <p className="mt-1 text-sm text-slate-500">
             {isSupabaseConfigured()

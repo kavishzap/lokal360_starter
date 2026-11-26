@@ -2,6 +2,10 @@ import type { Locale } from "@/i18n/locales";
 
 const fr: Record<string, string> = {
   Language: "Langue",
+  Appearance: "Apparence",
+  Light: "Clair",
+  Dark: "Sombre",
+  Black: "Noir",
   "Restaurant back office": "Back-office du restaurant",
   "Back office": "Back-office",
   Management: "Gestion",
@@ -722,6 +726,10 @@ const fr: Record<string, string> = {
 
 const mfe: Record<string, string> = {
   Language: "Lang",
+  Appearance: "Aparans",
+  Light: "Kler",
+  Dark: "Sombre",
+  Black: "Nwar",
   "Restaurant back office": "Biwo restoran",
   "Back office": "Biwo",
   Management: "Zestyon",

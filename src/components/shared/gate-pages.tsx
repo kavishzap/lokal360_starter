@@ -31,7 +31,7 @@ function DarkStage({ children }: { children: ReactNode }) {
 
   return (
     <div
-      className="login-stage relative min-h-screen bg-[#0F172A] text-white"
+      className="login-stage keep-contrast relative min-h-screen bg-[#0F172A] text-white"
       onPointerMove={trackPointer}
       onPointerLeave={resetPointer}
     >

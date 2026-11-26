@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCreateRequest } from "@/hooks/use-create-request";
+import { useTranslate } from "@/i18n/use-translate";
 import { invoiceTotals } from "@/lib/accounting";
 import { formatDateTime, formatMUR } from "@/lib/format";
 import { ORDER_STATUSES, orderTotal } from "@/lib/orders";
@@ -34,6 +35,7 @@ type SaleRow = {
   customerPhone: string;
   items: { name: string; quantity: number; productId?: string | null }[];
   total: number;
+  vat: number;
   status: string;
   createdAt: string;
   order: Order | null;
@@ -41,6 +43,7 @@ type SaleRow = {
 };
 
 export default function SalesPage() {
+  const { t } = useTranslate();
   const orders = useAppStore((state) => state.orders);
   const invoices = useAppStore((state) => state.invoices);
   const products = useAppStore((state) => state.products);
@@ -68,6 +71,7 @@ export default function SalesPage() {
         customerPhone: order.customerPhone ?? "",
         items: order.items.map((item) => ({ name: item.name, quantity: item.quantity, productId: item.productId })),
         total: orderTotal(order),
+        vat: 0,
         status: order.status,
         createdAt: order.createdAt,
         order,
@@ -75,7 +79,9 @@ export default function SalesPage() {
       })),
       ...(invoices ?? [])
         .filter((invoice) => invoice.source === "sale")
-        .map((invoice) => ({
+        .map((invoice) => {
+          const totals = invoiceTotals(invoice);
+          return {
           id: invoice.id,
           kind: "invoice" as const,
           number: invoice.number,
@@ -86,12 +92,14 @@ export default function SalesPage() {
             quantity: line.quantity,
             productId: line.productId,
           })),
-          total: invoiceTotals(invoice).gross,
+          total: totals.gross,
+          vat: totals.vat,
           status: invoice.status,
           createdAt: invoice.createdAt,
           order: null,
           invoice,
-        })),
+          };
+        }),
     ];
     return rows
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -139,7 +147,16 @@ export default function SalesPage() {
     },
     {
       header: "Total",
-      cell: (row) => <span className="font-medium">{formatMUR(row.total)}</span>,
+      cell: (row) => (
+        <div>
+          <p className="font-medium">{formatMUR(row.total)}</p>
+          {row.vat > 0 ? (
+            <p className="text-xs text-slate-500">
+              {t("VAT")} {formatMUR(row.vat)}
+            </p>
+          ) : null}
+        </div>
+      ),
     },
     {
       header: "Status",

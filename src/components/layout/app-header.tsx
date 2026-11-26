@@ -13,6 +13,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { LanguageSwitch } from "@/components/layout/language-switch";
+import { ThemeSwitch } from "@/components/layout/theme-switch";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -69,7 +70,7 @@ export function AppHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 shadow-[0_8px_24px_rgba(15,23,42,0.06)] backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 shadow-[var(--card-shadow)] backdrop-blur-md">
       <div className="flex h-14 items-end gap-3 px-3 lg:px-4">
         <div className="flex min-w-0 shrink-0 items-center gap-4 self-center">
           {session?.role === "Staff" ? (
@@ -128,8 +129,8 @@ export function AppHeader() {
                   className={cn(
                     "group flex h-9 max-w-[200px] min-w-[8.5rem] shrink-0 items-center rounded-t-xl px-2.5 text-sm",
                     active
-                      ? "relative z-10 bg-[#f3f5f8] text-slate-900 after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-[#f3f5f8]"
-                      : "mb-1 bg-[#e4e6eb] text-slate-600 hover:bg-[#d8dbe0]"
+                      ? "relative z-10 bg-[var(--tab-active)] text-slate-900 after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-[var(--tab-active)]"
+                      : "mb-1 bg-[var(--tab)] text-slate-600 hover:bg-[var(--tab-hover)]"
                   )}
                 >
                   <button
@@ -164,6 +165,7 @@ export function AppHeader() {
         )}
 
         <div className="flex shrink-0 items-center gap-2 self-center">
+          <ThemeSwitch />
           <LanguageSwitch />
           <DropdownMenu>
             <DropdownMenuTrigger

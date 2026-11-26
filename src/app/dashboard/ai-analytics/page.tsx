@@ -163,7 +163,7 @@ export default function AiAnalyticsPage() {
         <div className="grid gap-4">
           {PAID.map((product) => (
             <article key={product.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="bg-[#0F172A] px-4 py-4 text-white">
+              <div className="keep-contrast bg-[#0F172A] px-4 py-4 text-white">
                 <p className="text-xs text-blue-200">{product.kin}</p>
                 <h3 className="mt-1 text-lg font-semibold">{t(product.name)}</h3>
                 <p className="mt-2 max-w-2xl text-sm text-slate-300">{product.promise}</p>

@@ -7,21 +7,21 @@ export function GridStage({ children }: { children: ReactNode }) {
     <div className="office-stage relative min-h-screen">
       <style>{`
         .office-stage {
-          background-color: #f3f5f8;
-          background-image: radial-gradient(rgba(15, 23, 42, 0.16) 1.15px, transparent 1.15px);
+          background-color: var(--stage);
+          background-image: radial-gradient(var(--stage-dot) 1.15px, transparent 1.15px);
           background-size: 22px 22px;
         }
         .office-stage [data-slot="input"],
         .office-stage [data-slot="textarea"],
         .office-stage [data-slot="select-trigger"] {
-          background-color: #fff;
-          color: #0f172a;
+          background-color: var(--card);
+          color: var(--foreground);
         }
         .office-stage .rounded-xl.bg-white:not(.module-card),
         .office-stage [data-slot="card"] {
           position: relative;
-          background-color: #ffffff;
-          box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+          background-color: var(--card);
+          box-shadow: var(--card-shadow);
         }
         .office-stage thead,
         .office-stage thead tr,

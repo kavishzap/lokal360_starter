@@ -18,9 +18,10 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslate } from "@/i18n/use-translate";
+import { invoiceLineNet, invoiceLineVat, invoiceTotals } from "@/lib/accounting";
 import { phoneKey } from "@/lib/customers";
 import { formatMUR } from "@/lib/format";
-import { ORDER_STATUSES, orderTotal } from "@/lib/orders";
+import { ORDER_STATUSES } from "@/lib/orders";
 import { billingQuantity, soldByOf, typedQuantity } from "@/lib/products";
 import { useAppStore } from "@/store/app-store";
 import type { Order } from "@/types";
@@ -46,6 +47,7 @@ const schema = z.object({
 type Values = z.infer<typeof schema>;
 
 const emptyLine = { productId: "", quantity: 1, unitPrice: 0, vatRate: 15 as 0 | 15 };
+const emptyBill = { quantity: 0, unitPrice: 0, vatRate: 0 };
 
 export function OrderForm({
   open,
@@ -123,8 +125,10 @@ function OrderFormInner({
     return {
       quantity: billingQuantity(soldByOf(product?.soldBy), Number(line?.quantity) || 0),
       unitPrice: Number(line?.unitPrice) || 0,
+      vatRate: order ? 0 : line?.vatRate === 0 ? 0 : 15,
     };
   });
+  const totals = invoiceTotals({ lines: billed });
 
   const onSubmit = async (values: Values) => {
     if (!order) {
@@ -342,7 +346,10 @@ function OrderFormInner({
                 </div>
                 {byWeight ? (
                   <p className="text-xs text-slate-500 sm:col-span-12">
-                    {line?.quantity || 0} g × {formatMUR(line?.unitPrice || 0)} / kg · {formatMUR(billed[index]?.quantity * billed[index]?.unitPrice || 0)}
+                    {line?.quantity || 0} g × {formatMUR(line?.unitPrice || 0)} / kg ·{" "}
+                    {formatMUR(
+                      invoiceLineNet(billed[index] ?? emptyBill) + invoiceLineVat(billed[index] ?? emptyBill)
+                    )}
                   </p>
                 ) : null}
               </div>
@@ -355,9 +362,16 @@ function OrderFormInner({
             <Button type="button" variant="outline" size="sm" onClick={() => append(emptyLine)}>
               <Plus /> {t("Add line")}
             </Button>
-            <p className="text-sm font-semibold">
-              {t("Total")} {formatMUR(orderTotal({ items: billed }))}
-            </p>
+            <div className="text-right text-sm">
+              {order ? null : (
+                <p className="text-slate-500">
+                  {t("VAT")} {formatMUR(totals.vat)}
+                </p>
+              )}
+              <p className="font-semibold">
+                {t("Total")} {formatMUR(totals.gross)}
+              </p>
+            </div>
           </div>
         </section>
 

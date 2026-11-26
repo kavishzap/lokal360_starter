@@ -82,7 +82,7 @@ export default function SettingsPage() {
         <CardContent>
           <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
             <div className="flex flex-wrap items-center gap-4">
-              <div className="flex size-16 items-center justify-center overflow-hidden rounded-xl bg-slate-900 text-sm font-semibold text-white">
+              <div className="flex size-16 items-center justify-center overflow-hidden rounded-xl bg-[#0f172a] text-sm font-semibold text-white">
                 {logo ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={logo} alt="" className="size-full object-cover" />

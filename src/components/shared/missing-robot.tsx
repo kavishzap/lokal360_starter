@@ -62,7 +62,7 @@ export function MissingRobot({ onDark = false }: { onDark?: boolean }) {
       </svg>
       <div
         className={`bubble relative mb-10 max-w-[220px] rounded-2xl px-4 py-3 text-sm font-medium leading-5 shadow-lg ${
-          onDark ? "rounded-bl-md bg-white text-slate-900" : "rounded-bl-md bg-slate-900 text-white"
+          onDark ? "rounded-bl-md bg-[#ffffff] text-[#0f172a]" : "rounded-bl-md bg-[#0f172a] text-white"
         }`}
       >
         {t("This page doesn't exist.")}

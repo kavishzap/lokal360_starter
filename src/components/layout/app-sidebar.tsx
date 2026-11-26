@@ -53,7 +53,7 @@ function CollapsedGroup({
         side="right"
         align="start"
         sideOffset={10}
-        className="max-h-(--available-height) w-56 gap-0.5 overflow-y-auto bg-[#0F172A] p-2 text-slate-200 ring-white/10"
+        className="keep-contrast max-h-(--available-height) w-56 gap-0.5 overflow-y-auto bg-[#0F172A] p-2 text-slate-200 ring-white/10"
       >
         <p className="px-2 pt-1 pb-2 text-xs font-medium tracking-wide text-slate-400 uppercase">{label}</p>
         {section.children?.map((child) => {
@@ -135,7 +135,7 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[#0F172A] text-slate-200">
+    <div className="keep-contrast flex h-full min-h-0 flex-col bg-[#0F172A] text-slate-200">
       <div
         className={cn(
           "flex shrink-0 items-center gap-3 border-b border-white/10 px-4 py-4",
