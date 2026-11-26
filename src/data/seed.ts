@@ -1172,6 +1172,7 @@ export function createSeedData(): AppData {
     units,
     ingredients,
     menuItems,
+    products: [],
     inventory,
     transactions,
     customers,

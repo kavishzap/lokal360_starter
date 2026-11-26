@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
 import { GridStage } from "@/components/layout/grid-stage";
-import { LoadingSkeleton, OfficeLoading, PageSpinner } from "@/components/shared/loading-skeleton";
+import { LoadingSkeleton, OfficeLoading, PageSpinner, SignInLoading } from "@/components/shared/loading-skeleton";
 import { slicesForPath } from "@/lib/data-slices";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { useAppStore } from "@/store/app-store";
@@ -54,9 +54,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     };
   }, [authHydrated, pathname, session]);
 
-  if (!authHydrated || !appHydrated || !session || (staff && pathname !== "/dashboard/me")) {
-    return <OfficeLoading />;
-  }
+  if (!authHydrated || !session) return <SignInLoading />;
+  if (!appHydrated || (staff && pathname !== "/dashboard/me")) return <OfficeLoading />;
 
   if (staff) {
     return (

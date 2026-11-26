@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./open-module";
 
 const EMAIL = "admin@restaurant.com";
 const PASSWORD = "Admin123!";
@@ -11,8 +12,11 @@ async function login(page: Page) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-async function openSection(page: Page, _name: string) {
+async function openSection(page: Page, name: string) {
   if (!page.url().endsWith("/dashboard")) await page.goto("/dashboard");
+  if (name !== "Payroll") return;
+  const trigger = page.getByRole("button", { name: "Payroll", exact: true });
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
 }
 
 function field(page: Page, label: string) {
@@ -48,7 +52,7 @@ test("rejects a blank company name and a bad email", async ({ page }) => {
 test("creates a unit and rejects a duplicate name and abbreviation", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Units", exact: true }).click();
+  await openModule(page, "Units");
   await page.getByRole("button", { name: "Add unit" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Create unit" }).click();
@@ -74,7 +78,7 @@ test("creates a unit and rejects a duplicate name and abbreviation", async ({ pa
 test("refuses to delete a unit that ingredients already use", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Units", exact: true }).click();
+  await openModule(page, "Units");
   await page.getByRole("row", { name: /Kilogram/ }).getByRole("button").nth(1).click();
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("This unit cannot be deleted because it is used by one or more ingredients.")).toBeVisible();
@@ -83,7 +87,7 @@ test("refuses to delete a unit that ingredients already use", async ({ page }) =
 test("filters units from the search box", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Units", exact: true }).click();
+  await openModule(page, "Units");
   await page.getByPlaceholder("Search units...").fill("Kilogram");
   await expect(page.getByRole("row", { name: /Kilogram/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Piece/ })).toHaveCount(0);
@@ -122,7 +126,7 @@ test("creates an order for a table and a dish", async ({ page }) => {
 test("runs a balance check against the orders and the storeroom", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Balance Inventory", exact: true }).click();
+  await openModule(page, "Balance Inventory");
   await page.getByRole("button", { name: "Run balance check" }).first().click();
   await expect(page.getByRole("button", { name: "Run check again" }).first()).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Used by orders" })).toBeVisible();
@@ -131,7 +135,7 @@ test("runs a balance check against the orders and the storeroom", async ({ page 
 test("records a supplier purchase", async ({ page }) => {
   await login(page);
   await openSection(page, "Accounting");
-  await page.getByRole("link", { name: "Purchases", exact: true }).click();
+  await openModule(page, "Purchases");
   await page.getByRole("button", { name: "Record purchase" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Save purchase" }).click();
@@ -161,7 +165,7 @@ test("records an operating expense", async ({ page }) => {
 test("registers a depreciating asset", async ({ page }) => {
   await login(page);
   await openSection(page, "Accounting");
-  await page.getByRole("link", { name: "Assets", exact: true }).click();
+  await openModule(page, "Assets");
   await page.getByRole("button", { name: "Register asset" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByPlaceholder("Toyota Hiace delivery van").fill("QA Van");
@@ -174,7 +178,7 @@ test("registers a depreciating asset", async ({ page }) => {
 test("adds a ledger account and protects the system accounts", async ({ page }) => {
   await login(page);
   await openSection(page, "Accounting");
-  await page.getByRole("link", { name: "Chart of Accounts", exact: true }).click();
+  await openModule(page, "Chart of Accounts");
   await expect(page.getByRole("row", { name: /Cash on hand/ }).getByRole("button").nth(1)).toBeDisabled();
 
   await page.getByRole("button", { name: "Add account" }).click();
@@ -193,7 +197,7 @@ test("adds a ledger account and protects the system accounts", async ({ page }) 
 test("rejects an unbalanced journal and posts a balanced one", async ({ page }) => {
   await login(page);
   await openSection(page, "Accounting");
-  await page.getByRole("link", { name: "Journal Book", exact: true }).click();
+  await openModule(page, "Journal Book");
   await page.getByRole("button", { name: "Add journal entry" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByPlaceholder("Rent for October").fill("QA float");
@@ -216,12 +220,12 @@ test("rejects an unbalanced journal and posts a balanced one", async ({ page }) 
 test("opens the cash account in the ledger and the cashbook", async ({ page }) => {
   await login(page);
   await openSection(page, "Accounting");
-  await page.getByRole("link", { name: "Ledger", exact: true }).click();
+  await openModule(page, "Ledger");
   await expect(page.getByRole("combobox")).toContainText("1000 Cash on hand");
   await expect(page.getByText("Debits")).toBeVisible();
 
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Cashbook", exact: true }).click();
+  await openModule(page, "Cashbook");
   await expect(page.getByRole("combobox")).toContainText("Cash on hand");
   await expect(page.getByText("Receipts", { exact: true })).toBeVisible();
   await expect(page.getByText("Payments", { exact: true })).toBeVisible();
@@ -386,7 +390,7 @@ test("switches the books into Mauritian Kreol", async ({ page }) => {
 
 test("opens a module from the home cards", async ({ page }) => {
   await login(page);
-  await page.getByRole("link", { name: "Zones", exact: true }).click();
+  await openModule(page, "Zones");
   await expect(page).toHaveURL(/\/dashboard\/zones$/);
   await expect(page.getByRole("heading", { name: "Zones" }).first()).toBeVisible();
 });
@@ -394,7 +398,7 @@ test("opens a module from the home cards", async ({ page }) => {
 test("refuses to delete a category that still has dishes", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Categories", exact: true }).click();
+  await openModule(page, "Categories");
   await page.getByRole("row", { name: /Burgers/ }).getByRole("button").nth(1).click();
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText(/cannot be deleted because/)).toBeVisible();
@@ -403,7 +407,7 @@ test("refuses to delete a category that still has dishes", async ({ page }) => {
 test("finds a tracked ingredient in inventory", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
-  await page.getByRole("link", { name: "Inventory", exact: true }).click();
+  await openModule(page, "Inventory");
   await page.getByPlaceholder("Search inventory...").fill("Chicken Breast");
   await expect(page.getByRole("row", { name: /Chicken Breast/ })).toBeVisible();
   await expect(page.getByText("Ingredients tracked")).toBeVisible();
@@ -414,5 +418,5 @@ test("shows the module cards on the owner dashboard", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Hello, Alex" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Operations" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Accounting" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Payroll" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payroll" })).toHaveCount(0);
 });

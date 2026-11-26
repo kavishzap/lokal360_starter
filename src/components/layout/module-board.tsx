@@ -16,31 +16,21 @@ const FOLDERS = [
   "bg-[#7BC67E]",
 ];
 
-const SPAN: Record<string, string> = {
-  restaurant: "lg:col-span-2 lg:row-span-2",
-  accounting: "lg:col-span-4",
-  payroll: "lg:col-span-4",
-};
-
-const GROW: Record<string, string> = {
-  restaurant: "flex-[1_1_calc(50%-0.75rem)]",
-  accounting:
-    "flex-[1_1_calc(50%-0.75rem)] sm:flex-[1_1_calc(33.333%-0.75rem)] xl:flex-[1_1_calc(25%-0.75rem)]",
-  payroll: "flex-[1_1_calc(50%-0.75rem)] sm:flex-[1_1_calc(25%-0.75rem)]",
+const COLS: Record<string, string> = {
+  restaurant: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  accounting: "grid-cols-2 md:grid-cols-3 lg:grid-cols-5",
 };
 
 function FolderTile({
   child,
   color,
   label,
-  grow,
 }: {
   child: NavChild;
   color: string;
   label: string;
-  grow: string;
 }) {
-  const shape = `relative mt-2 flex min-h-[112px] flex-col justify-end self-stretch rounded-2xl px-4 py-3 ${grow}`;
+  const shape = "relative mt-2 flex min-h-[128px] w-full flex-col justify-end rounded-2xl px-4 py-3";
 
   if (child.locked) {
     return (
@@ -71,7 +61,8 @@ function FolderTile({
 
 export function ModuleBoard() {
   const { t } = useTranslate();
-  const sections = NAV_SECTIONS.filter((section) => section.children?.length);
+  const sections = NAV_SECTIONS.filter((section) => section.children?.length && section.id !== "payroll");
+  const settings = NAV_SECTIONS.find((section) => section.id === "settings");
 
   return (
     <div>
@@ -124,35 +115,36 @@ export function ModuleBoard() {
           }
         }
       `}</style>
-      <div className="grid items-start gap-4 lg:grid-cols-6">
+      <div className="grid gap-4">
         {sections.map((section) => (
           <section
             key={section.id}
             aria-label={t(section.label)}
-            className={`module-card flex h-full flex-col rounded-2xl bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.06)] ${SPAN[section.id] ?? "lg:col-span-3"}`}
+            className="module-card flex h-full flex-col rounded-2xl bg-white p-5 shadow-[0_8px_24px_rgba(15,23,42,0.06)]"
           >
             <div className="mb-3 flex items-center gap-2">
               <section.icon className="size-4 text-slate-400" />
               <h2 className="text-base font-semibold text-slate-800">{t(section.label)}</h2>
             </div>
-            <div className="folder-row flex flex-1 flex-wrap content-stretch gap-3 pt-2">
+            <div className={`folder-row grid gap-3 pt-2 ${COLS[section.id] ?? "grid-cols-2 sm:grid-cols-3"}`}>
               {section.children?.map((child, index) => (
                 <FolderTile
                   key={child.href}
                   child={child}
                   color={FOLDERS[index % FOLDERS.length]}
                   label={t(child.label)}
-                  grow={GROW[section.id] ?? "flex-[1_1_calc(33.333%-0.75rem)]"}
                 />
               ))}
+              {section.id === "restaurant" && settings?.href ? (
+                <FolderTile
+                  child={{ href: settings.href, label: settings.label, icon: settings.icon }}
+                  color={FOLDERS[(section.children?.length ?? 0) % FOLDERS.length]}
+                  label={t(settings.label)}
+                />
+              ) : null}
             </div>
           </section>
         ))}
-      </div>
-      <div className="mt-4 flex justify-end">
-        <Link href="/dashboard/settings" className="text-sm font-medium text-slate-600 hover:text-slate-900">
-          {t("Settings")}
-        </Link>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-const memory = new Map<string, string>();
+ const memory = new Map<string, string>();
 
 const localStorageMock: Storage = {
   get length() {

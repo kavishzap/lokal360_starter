@@ -7,14 +7,17 @@ export function ImageUpload({
   value,
   onChange,
   label = "Image",
+  hint,
 }: {
   value: string | null;
   onChange: (value: string | null) => void;
   label?: string;
+  hint?: string;
 }) {
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium text-slate-700">{label}</p>
+      {hint ? <p className="text-xs text-slate-500">{hint}</p> : null}
       {value ? (
         <div className="relative overflow-hidden rounded-xl border bg-slate-50">
           {/* eslint-disable-next-line @next/next/no-img-element */}

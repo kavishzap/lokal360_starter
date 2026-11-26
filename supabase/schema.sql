@@ -23,6 +23,7 @@
 -- After this script:
 --   1. Authentication → Providers → Email. Turn off public sign-ups.
 --   2. Authentication → Users → Add user. That first account becomes administrator.
+--      An account created before this script is backfilled below. The earliest one is administrator.
 --   3. Staff: add a user with the employee email, then set employees.user_id to that user.
 --      Passwords live in Supabase Auth, not on the employee row.
 
@@ -128,6 +129,39 @@ $$;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+grant execute on function public.handle_new_user() to supabase_auth_admin;
+
+-- Auth users that already exist never fire the trigger above.
+-- Give each one a profile. The earliest account is the administrator when none exists yet.
+do $$
+declare
+  account record;
+  assigned public.app_role;
+begin
+  for account in
+    select id, raw_user_meta_data
+    from auth.users
+    order by created_at, id
+  loop
+    if exists (select 1 from public.profiles where id = account.id) then
+      continue;
+    end if;
+
+    if not exists (select 1 from public.profiles) then
+      assigned := 'administrator';
+    else
+      assigned := 'staff';
+    end if;
+
+    insert into public.profiles (id, full_name, role)
+    values (
+      account.id,
+      coalesce(nullif(account.raw_user_meta_data ->> 'full_name', ''), 'Owner'),
+      assigned
+    );
+  end loop;
+end $$;
 
 create trigger profiles_updated_at
   before update on public.profiles
@@ -255,6 +289,30 @@ create table public.menu_items (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Existing databases: run this once, do not re-run the whole file.
+-- alter table public.products alter column barcode drop not null;
+-- drop index if exists public.products_barcode_unique;
+-- create unique index products_barcode_unique on public.products (barcode)
+--   where barcode is not null and btrim(barcode) <> '';
+
+create table public.products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  selling_price numeric(14,2) not null check (selling_price >= 0),
+  buying_price numeric(14,2) not null check (buying_price >= 0),
+  barcode text,
+  image text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create unique index products_barcode_unique on public.products (barcode)
+  where barcode is not null and btrim(barcode) <> '';
+
+create trigger products_updated_at
+  before update on public.products
+  for each row execute function public.set_updated_at();
 
 create unique index menu_items_name_unique on public.menu_items (lower(btrim(name)));
 create unique index menu_items_name_en_unique on public.menu_items (lower(btrim(name_en))) where btrim(name_en) <> '';
@@ -727,7 +785,7 @@ declare
 begin
   foreach t in array array[
     'profiles', 'company', 'payroll_policy', 'zones', 'restaurant_tables', 'menu_categories',
-    'measurement_units', 'ingredients', 'menu_items', 'menu_item_ingredients', 'inventory_items',
+    'measurement_units', 'ingredients', 'menu_items', 'menu_item_ingredients', 'products', 'inventory_items',
     'inventory_transactions', 'customers', 'suppliers', 'orders', 'order_items', 'accounts', 'journal_entries', 'journal_lines',
     'purchases', 'purchase_lines', 'expenses', 'expense_lines', 'invoices', 'invoice_lines',
     'invoice_payments', 'fixed_assets', 'employees',

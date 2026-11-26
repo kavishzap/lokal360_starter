@@ -108,6 +108,7 @@ function sliceForTable(table: string): DataSlice | null {
     ingredients: "ingredients",
     menu_items: "menu",
     menu_item_ingredients: "menu",
+    products: "products",
     inventory_items: "inventory",
     inventory_transactions: "movements",
     customers: "customers",
@@ -154,6 +155,8 @@ function sliceValue(slice: DataSlice, data: Partial<AppData>) {
       return data.ingredients ?? [];
     case "menu":
       return data.menuItems ?? [];
+    case "products":
+      return data.products ?? [];
     case "inventory":
       return data.inventory ?? [];
     case "movements":
@@ -693,6 +696,19 @@ async function fetchSlice(slice: DataSlice): Promise<Partial<AppData>> {
       return { attendance: (await rows("attendance_records", ownFilter("employee_id"))).map(attendanceFrom) };
     case "payslips":
       return { payslips: (await rows("payslips", ownFilter("employee_id"))).map(payslipFrom) };
+    case "products":
+      return {
+        products: (await rows("products")).map((row) => ({
+          id: text(row.id),
+          name: text(row.name),
+          sellingPrice: num(row.selling_price),
+          buyingPrice: num(row.buying_price),
+          barcode: text(row.barcode),
+          image: text(row.image) || null,
+          createdAt: text(row.created_at),
+          updatedAt: text(row.updated_at),
+        })),
+      };
     case "runs":
       return {
         payrollRuns: (await rows("payroll_runs")).map(
@@ -887,6 +903,19 @@ async function saveAll(data: AppData) {
       image: row.image,
       display_order: row.displayOrder,
       is_active: row.isActive,
+      created_at: row.createdAt,
+      updated_at: row.updatedAt,
+    }))
+  );
+  await upsert(
+    "products",
+    data.products.map((row) => ({
+      id: row.id,
+      name: row.name,
+      selling_price: row.sellingPrice,
+      buying_price: row.buyingPrice,
+      barcode: row.barcode.trim() || null,
+      image: row.image,
       created_at: row.createdAt,
       updated_at: row.updatedAt,
     }))
@@ -1324,6 +1353,7 @@ async function saveAll(data: AppData) {
   await retain("employees", data.employees.map((row) => row.id));
   await retain("public_holidays", data.holidays.map((row) => row.id));
   await retain("menu_categories", data.categories.map((row) => row.id));
+  await retain("products", data.products.map((row) => row.id));
   await retain("measurement_units", data.units.map((row) => row.id));
   await retain("zones", data.zones.map((row) => row.id));
   await retain("accounts", data.accounts.map((row) => row.id));

@@ -50,6 +50,7 @@ import type {
   JournalLine,
   MenuCategory,
   MenuItem,
+  Product,
   MeasurementUnit,
   MenuItemIngredient,
   Order,
@@ -71,6 +72,7 @@ type CategoryInput = Pick<
 type UnitInput = Pick<MeasurementUnit, "name" | "abbreviation" | "isActive">;
 type IngredientInput = Pick<Ingredient, "name" | "description" | "unitId" | "isActive">;
 type MenuItemInput = Omit<MenuItem, "id" | "createdAt" | "updatedAt">;
+type ProductInput = Pick<Product, "name" | "sellingPrice" | "buyingPrice" | "barcode" | "image">;
 type OrderInput = {
   tableId: string;
   status: OrderStatus;
@@ -197,6 +199,10 @@ interface AppState extends AppData {
   createMenuItem: (input: MenuItemInput) => ActionResult;
   updateMenuItem: (id: string, input: MenuItemInput) => ActionResult;
   deleteMenuItem: (id: string) => ActionResult;
+  createProduct: (input: ProductInput) => ActionResult;
+  updateProduct: (id: string, input: ProductInput) => ActionResult;
+  deleteProduct: (id: string) => ActionResult;
+  importProducts: (rows: Omit<ProductInput, "image">[]) => ActionResult;
   toggleMenuAvailability: (id: string) => ActionResult;
   setupInventory: (input: InventorySetupInput) => ActionResult;
   updateInventoryMeta: (
@@ -292,6 +298,7 @@ function snapshot(state: AppState): AppData {
     units: state.units,
     ingredients: state.ingredients,
     menuItems: state.menuItems,
+    products: state.products ?? [],
     inventory: state.inventory,
     transactions: state.transactions,
     customers: state.customers ?? [],
@@ -951,6 +958,119 @@ export const useAppStore = create<AppState>((set, get) => ({
       ...snapshot(state),
       menuItems: state.menuItems.filter((item) => item.id !== id),
     };
+    persist(next);
+    set(next);
+    return { ok: true };
+  },
+  createProduct: (input) => {
+    const state = get();
+    const name = input.name.trim();
+    const barcode = input.barcode.trim();
+    if (!name) return { ok: false, error: "Product name is required." };
+    if (input.sellingPrice < 0 || input.buyingPrice < 0) {
+      return { ok: false, error: "Prices cannot be negative." };
+    }
+    const duplicateName = (state.products ?? []).some(
+      (product) => product.name.trim().toLowerCase() === name.toLowerCase()
+    );
+    if (duplicateName) return { ok: false, error: "A product with this name already exists." };
+    const duplicateBarcode =
+      barcode !== "" && (state.products ?? []).some((product) => product.barcode === barcode);
+    if (duplicateBarcode) return { ok: false, error: "A product with this barcode already exists." };
+    const now = nowIso();
+    const product: Product = {
+      id: createId(),
+      name,
+      sellingPrice: money(input.sellingPrice),
+      buyingPrice: money(input.buyingPrice),
+      barcode,
+      image: input.image,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const next = { ...snapshot(state), products: [product, ...(state.products ?? [])] };
+    persist(next);
+    set(next);
+    return { ok: true, id: product.id };
+  },
+  updateProduct: (id, input) => {
+    const state = get();
+    const name = input.name.trim();
+    const barcode = input.barcode.trim();
+    if (!name) return { ok: false, error: "Product name is required." };
+    if (input.sellingPrice < 0 || input.buyingPrice < 0) {
+      return { ok: false, error: "Prices cannot be negative." };
+    }
+    const duplicateName = (state.products ?? []).some(
+      (product) => product.id !== id && product.name.trim().toLowerCase() === name.toLowerCase()
+    );
+    if (duplicateName) return { ok: false, error: "A product with this name already exists." };
+    const duplicateBarcode =
+      barcode !== "" &&
+      (state.products ?? []).some((product) => product.id !== id && product.barcode === barcode);
+    if (duplicateBarcode) return { ok: false, error: "A product with this barcode already exists." };
+    const next = {
+      ...snapshot(state),
+      products: (state.products ?? []).map((product) =>
+        product.id === id
+          ? {
+              ...product,
+              name,
+              sellingPrice: money(input.sellingPrice),
+              buyingPrice: money(input.buyingPrice),
+              barcode,
+              image: input.image,
+              updatedAt: nowIso(),
+            }
+          : product
+      ),
+    };
+    persist(next);
+    set(next);
+    return { ok: true, id };
+  },
+  deleteProduct: (id) => {
+    const state = get();
+    const next = {
+      ...snapshot(state),
+      products: (state.products ?? []).filter((product) => product.id !== id),
+    };
+    persist(next);
+    set(next);
+    return { ok: true };
+  },
+  importProducts: (rows) => {
+    const state = get();
+    if (!rows.length) return { ok: false, error: "The sheet has no product rows." };
+    const names = new Set((state.products ?? []).map((product) => product.name.trim().toLowerCase()));
+    const barcodes = new Set((state.products ?? []).map((product) => product.barcode.trim()));
+    const now = nowIso();
+    const created: Product[] = [];
+    for (const row of rows) {
+      const name = row.name.trim();
+      const barcode = row.barcode.trim();
+      if (!name) return { ok: false, error: "Product name is required." };
+      if (!barcode) return { ok: false, error: "Barcode is required." };
+      if (row.sellingPrice < 0 || row.buyingPrice < 0) {
+        return { ok: false, error: "Prices cannot be negative." };
+      }
+      if (names.has(name.toLowerCase()) || barcodes.has(barcode)) {
+        return { ok: false, error: "A product in this file already exists. Check the file and try again." };
+      }
+      names.add(name.toLowerCase());
+      barcodes.add(barcode);
+      created.push({
+        id: createId(),
+        name,
+        sellingPrice: money(row.sellingPrice),
+        buyingPrice: money(row.buyingPrice),
+        barcode,
+        image: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    const next = { ...snapshot(state), products: [...created, ...(state.products ?? [])] };
     persist(next);
     set(next);
     return { ok: true };

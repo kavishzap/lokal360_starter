@@ -8,6 +8,7 @@ export const DATA_SLICES = [
   "units",
   "ingredients",
   "menu",
+  "products",
   "inventory",
   "movements",
   "customers",
@@ -40,6 +41,8 @@ function routeSlices(pathname: string): DataSlice[] {
   if (under(pathname, "/dashboard/units")) return ["company", "units", "ingredients"];
   if (under(pathname, "/dashboard/ingredients")) return ["company", "ingredients", "units", "menu", "inventory"];
   if (under(pathname, "/dashboard/menu-items")) return ["company", "menu", "categories", "ingredients"];
+  if (under(pathname, "/dashboard/products")) return ["company", "products"];
+  if (under(pathname, "/dashboard/data-import")) return ["company", "products"];
   if (under(pathname, "/dashboard/customers")) return ["company", "customers", "orders"];
   if (under(pathname, "/dashboard/orders")) {
     return ["company", "orders", "customers", "tables", "zones", "categories", "menu"];

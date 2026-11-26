@@ -122,6 +122,11 @@ export default function LoginPage() {
             />
             <LanguageSwitch tone="dark" />
           </div>
+          <div className="login-shift max-w-xl" style={{ "--d": 10 } as React.CSSProperties}>
+            <p className="inline-flex w-fit items-center rounded-2xl bg-blue-500 px-5 py-3 text-[2.25rem] font-semibold leading-none tracking-[-0.03em] text-white shadow-[0_16px_48px_rgba(37,99,235,0.55)] xl:text-5xl">
+              {t("Starter Pack")}
+            </p>
+          </div>
           <div className="login-shift max-w-xl" style={{ "--d": -12 } as React.CSSProperties}>
             <p className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.32em] text-blue-200 uppercase">
               <span className="h-px w-8 bg-blue-400" />

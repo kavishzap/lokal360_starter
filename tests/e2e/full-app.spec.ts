@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { hiddenModule, openModule } from "./open-module";
 
 const EMAIL = "admin@restaurant.com";
 const PASSWORD = "Admin123!";
@@ -11,13 +12,25 @@ async function login(page: Page) {
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
-async function openSection(page: Page, _name: string) {
+async function openSection(page: Page, name: string) {
   if (!page.url().endsWith("/dashboard")) await page.goto("/dashboard");
+  if (name !== "Payroll") return;
+  const trigger = page.getByRole("button", { name: "Payroll", exact: true });
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
 }
 
 async function expectPage(page: Page, link: string, href: string, heading: string) {
-  if (!page.url().endsWith("/dashboard")) await page.goto("/dashboard");
-  await page.getByRole("link", { name: link, exact: true }).click();
+  const hidden = hiddenModule(link);
+  if (hidden) {
+    await page.goto(hidden);
+  } else {
+    if (!page.url().endsWith("/dashboard")) await page.goto("/dashboard");
+    const target = page.getByRole("link", { name: link, exact: true });
+    if (!(await target.isVisible())) {
+      await page.getByRole("button", { name: "Payroll", exact: true }).click();
+    }
+    await target.click();
+  }
   await expect(page).toHaveURL(new RegExp(`${href}$`));
   await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeVisible();
 }
@@ -27,7 +40,7 @@ test("shows the module cards on the dashboard", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Hello, Alex" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Operations" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Accounting" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Payroll" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payroll" })).toHaveCount(0);
 });
 
 test("opens every back-office page from the home cards", async ({ page }) => {
@@ -87,7 +100,7 @@ test("shows names, not ids, in edit dropdowns", async ({ page }) => {
   await login(page);
   await openSection(page, "Restaurant Management");
 
-  await page.getByRole("link", { name: "Tables", exact: true }).click();
+  await openModule(page, "Tables");
   await page.getByRole("row", { name: /Table 01/ }).getByRole("button").first().click();
   const tableDialog = page.getByRole("dialog");
   await expect(tableDialog.getByRole("combobox")).toContainText("Indoor Dining");
@@ -95,7 +108,7 @@ test("shows names, not ids, in edit dropdowns", async ({ page }) => {
   await page.keyboard.press("Escape");
 
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Ingredients", exact: true }).click();
+  await openModule(page, "Ingredients");
   await page.getByRole("row", { name: /Chicken Breast/ }).getByRole("button").first().click();
   const ingredientDialog = page.getByRole("dialog");
   await expect(ingredientDialog.getByRole("combobox")).toContainText("Kilogram (kg)");
@@ -103,7 +116,7 @@ test("shows names, not ids, in edit dropdowns", async ({ page }) => {
   await page.keyboard.press("Escape");
 
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Menu Items", exact: true }).click();
+  await openModule(page, "Menu Items");
   await page.getByPlaceholder("Search menu items...").fill("Chicken Burger");
   const card = page
     .getByRole("img", { name: "Chicken Burger", exact: true })

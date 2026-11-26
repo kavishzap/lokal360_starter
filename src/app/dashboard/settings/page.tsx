@@ -21,12 +21,10 @@ const schema = z.object({
   vatNumber: z.string(),
   tan: z.string(),
   address: z.string(),
-  city: z.string(),
   phone: z.string(),
   email: z.string().trim().refine((value) => value === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), {
     message: "Enter a valid email address",
   }),
-  website: z.string(),
   logo: z.string().nullable(),
 });
 
@@ -62,7 +60,7 @@ export default function SettingsPage() {
   };
 
   const onSubmit = (values: Values) => {
-    const result = updateCompany(values);
+    const result = updateCompany({ ...values, website: company.website, city: company.city });
     if (!result.ok) {
       toast.error(result.error);
       return;
@@ -134,12 +132,6 @@ export default function SettingsPage() {
               </Field>
               <Field label="Email" error={form.formState.errors.email?.message}>
                 <Input type="email" {...form.register("email")} placeholder="hello@b42bistro.mu" />
-              </Field>
-              <Field label="Website" error={form.formState.errors.website?.message}>
-                <Input {...form.register("website")} placeholder="https://b42bistro.mu" />
-              </Field>
-              <Field label="City" error={form.formState.errors.city?.message}>
-                <Input {...form.register("city")} placeholder="Grand Baie" />
               </Field>
               <div className="sm:col-span-2">
                 <Field label="Address" error={form.formState.errors.address?.message}>

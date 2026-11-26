@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openModule } from "./open-module";
 
 const EMAIL = "admin@restaurant.com";
 const PASSWORD = "Admin123!";
@@ -39,32 +40,39 @@ test("rejects an empty password and a wrong password, then signs in", async ({ p
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText("Alex Martin").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Operations" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Zones", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Products", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Orders", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Zones", exact: true })).toHaveCount(0);
 });
 
-test("navigates the operations modules from the home cards", async ({ page }) => {
+test("keeps the hidden operations modules off the home cards", async ({ page }) => {
   await login(page);
-  const links: Array<[string, string]> = [
-    ["Zones", "/dashboard/zones"],
-    ["Tables", "/dashboard/tables"],
-    ["Categories", "/dashboard/categories"],
-    ["Ingredients", "/dashboard/ingredients"],
-    ["Menu Items", "/dashboard/menu-items"],
-    ["Inventory", "/dashboard/inventory"],
-  ];
-
-  for (const [label, href] of links) {
-    await page.goto("/dashboard");
-    await page.getByRole("link", { name: label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`${href}$`));
-    await expect(page.getByRole("heading", { name: label }).first()).toBeVisible();
+  for (const label of [
+    "Zones",
+    "Tables",
+    "Categories",
+    "Units",
+    "Ingredients",
+    "Menu Items",
+    "Customers",
+    "Inventory",
+    "Balance Inventory",
+    "Chart of Accounts",
+    "Journal Book",
+    "Ledger",
+    "Suppliers",
+    "Purchases",
+    "Cashbook",
+    "Assets",
+  ]) {
+    await expect(page.getByRole("link", { name: label, exact: true })).toHaveCount(0);
   }
 });
 
 test("creates, edits, rejects duplicates, and deletes a zone", async ({ page }) => {
   await login(page);
   await openRestaurant(page);
-  await page.getByRole("link", { name: "Zones", exact: true }).click();
+  await openModule(page, "Zones");
 
   await page.getByRole("button", { name: "Add zone" }).click();
   await page.getByRole("button", { name: "Create zone" }).click();
@@ -98,14 +106,14 @@ test("creates, edits, rejects duplicates, and deletes a zone", async ({ page }) 
 test("assigns a table to a zone and blocks a duplicate name in that zone", async ({ page }) => {
   await login(page);
   await openRestaurant(page);
-  await page.getByRole("link", { name: "Zones", exact: true }).click();
+  await openModule(page, "Zones");
   await page.getByRole("button", { name: "Add zone" }).click();
   await page.getByPlaceholder("Indoor Dining").fill("QA Floor");
   await page.getByRole("button", { name: "Create zone" }).click();
   await expect(page.getByRole("row", { name: /QA Floor/ })).toBeVisible();
 
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Tables", exact: true }).click();
+  await openModule(page, "Tables");
   await page.getByRole("button", { name: "Add table" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByPlaceholder("Table 11").fill("QA 1");
@@ -123,7 +131,7 @@ test("assigns a table to a zone and blocks a duplicate name in that zone", async
   await page.keyboard.press("Escape");
 
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Zones", exact: true }).click();
+  await openModule(page, "Zones");
   await page.getByRole("row", { name: /QA Floor/ }).getByRole("button").nth(2).click();
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(
@@ -134,7 +142,7 @@ test("assigns a table to a zone and blocks a duplicate name in that zone", async
 test("creates a category and rejects a duplicate name", async ({ page }) => {
   await login(page);
   await openRestaurant(page);
-  await page.getByRole("link", { name: "Categories", exact: true }).click();
+  await openModule(page, "Categories");
   await page.getByRole("button", { name: "Add category" }).click();
   await page.getByRole("button", { name: "Create category" }).click();
   await expect(page.getByText("Category name is required")).toBeVisible();
@@ -152,7 +160,7 @@ test("creates a category and rejects a duplicate name", async ({ page }) => {
 test("creates an ingredient and rejects a duplicate name", async ({ page }) => {
   await login(page);
   await openRestaurant(page);
-  await page.getByRole("link", { name: "Ingredients", exact: true }).click();
+  await openModule(page, "Ingredients");
   await page.getByRole("button", { name: "Add ingredient" }).click();
   await page.getByRole("button", { name: "Create ingredient" }).click();
   await expect(page.getByText("Ingredient name is required")).toBeVisible();
@@ -175,7 +183,7 @@ test("creates an ingredient and rejects a duplicate name", async ({ page }) => {
 test("creates a menu item in a category with an ingredient", async ({ page }) => {
   await login(page);
   await openRestaurant(page);
-  await page.getByRole("link", { name: "Menu Items", exact: true }).click();
+  await openModule(page, "Menu Items");
   await page.getByRole("button", { name: "Add menu item" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Create menu item" }).click();
@@ -195,7 +203,7 @@ test("creates a menu item in a category with an ingredient", async ({ page }) =>
 test("tracks an ingredient and refuses to remove more stock than is on hand", async ({ page }) => {
   await login(page);
   await openRestaurant(page);
-  await page.getByRole("link", { name: "Ingredients", exact: true }).click();
+  await openModule(page, "Ingredients");
   await page.getByRole("button", { name: "Add ingredient" }).click();
   const ingredientDialog = page.getByRole("dialog");
   await ingredientDialog.getByPlaceholder("Chicken Breast").fill("QA Saffron Stock");
@@ -204,7 +212,7 @@ test("tracks an ingredient and refuses to remove more stock than is on hand", as
   await ingredientDialog.getByRole("button", { name: "Create ingredient" }).click();
 
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Inventory", exact: true }).click();
+  await openModule(page, "Inventory");
   await page.getByRole("button", { name: "Track ingredient" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("Select ingredient").click();

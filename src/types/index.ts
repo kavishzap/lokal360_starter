@@ -21,6 +21,17 @@ export interface RestaurantTable {
   updatedAt: string;
 }
 
+export interface Product {
+  id: string;
+  name: string;
+  sellingPrice: number;
+  buyingPrice: number;
+  barcode: string;
+  image: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface MenuCategory {
   id: string;
   name: string;
@@ -464,6 +475,7 @@ export interface AppData {
   units: MeasurementUnit[];
   ingredients: Ingredient[];
   menuItems: MenuItem[];
+  products: Product[];
   inventory: InventoryItem[];
   transactions: InventoryTransaction[];
   customers: Customer[];
